@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Linda Têxtil — Estoque</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --navy:#111C31;
+    --navy-soft:#182742;
+    --navy-line:#28374F;
+    --bg:#EEF1F6;
+    --card:#FFFFFF;
+    --ink:#1B2434;
+    --ink-soft:#6B7688;
+    --ink-faint:#9AA3B2;
+    --line:#E4E8F0;
+    --blue:#2F6FE0;
+    --blue-soft:#E9F0FE;
+    --green:#2E9A5E;
+    --green-soft:#E7F7EE;
+    --purple:#7A55C9;
+    --purple-soft:#F0EBFC;
+    --orange:#D98A2B;
+    --orange-soft:#FCF1E1;
+    --red:#D64545;
+    --red-soft:#FBEAEA;
+    --radius:12px;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:'Inter',sans-serif; -webkit-font-smoothing:antialiased;
+  }
+  button, input, select{font-family:inherit;}
+  :focus-visible{outline:2px solid var(--blue); outline-offset:2px;}
+  a{color:inherit; text-decoration:none;}
+
+  .app{display:grid; grid-template-columns:250px 1fr; min-height:100vh;}
+
+  /* ---------------- Sidebar ---------------- */
+  .sidebar{
+    background:var(--navy); color:#C9D2E3; position:sticky; top:0; height:100vh;
+    display:flex; flex-direction:column; padding:22px 16px;
+  }
+  .brand{display:flex; align-items:center; gap:11px; padding:4px 6px 22px; border-bottom:1px solid var(--navy-line); margin-bottom:14px;}
+  .brand .mark{width:38px; height:38px; flex:0 0 auto;}
+  .brand .name{color:#fff; font-weight:800; font-size:16.5px; line-height:1.1;}
+  .brand .sub{font-size:11px; color:#8792A6; margin-top:2px;}
+
+  nav.navlist{display:flex; flex-direction:column; gap:2px;}
+  .navlink{
+    display:flex; align-items:center; gap:11px; padding:10px 12px; border-radius:8px;
+    font-size:13.5px; font-weight:500; color:#B7C0D3; cursor:pointer; border:none; background:none;
+    width:100%; text-align:left;
+  }
+  .navlink svg{width:17px; height:17px; flex:0 0 auto; opacity:.85;}
+  .navlink:hover{background:var(--navy-soft); color:#fff;}
+  .navlink.active{background:var(--blue); color:#fff;}
+  .navlink.active svg{opacity:1;}
+  .navlink.disabled{opacity:.42; cursor:default;}
+  .navlink.disabled:hover{background:none; color:#B7C0D3;}
+  .soon{
+    font-size:9px; font-family:'IBM Plex Mono',monospace; text-transform:uppercase; letter-spacing:.04em;
+    background:var(--navy-line); color:#8792A6; padding:2px 6px; border-radius:5px; margin-left:auto;
+  }
+  .nav-divider{height:1px; background:var(--navy-line); margin:12px 6px;}
+
+  .sidebar-spacer{flex:1;}
+
+  .lowstock-panel{
+    background:var(--navy-soft); border-radius:var(--radius); padding:14px; margin-top:14px;
+  }
+  .lowstock-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;}
+  .lowstock-head h4{margin:0; font-size:13px; color:#fff; font-weight:700;}
+  .lowstock-count{
+    background:var(--red); color:#fff; font-size:11px; font-weight:700; border-radius:999px;
+    padding:1px 8px; font-family:'IBM Plex Mono',monospace;
+  }
+  .threshold-line{font-size:10.5px; color:#8792A6; margin-bottom:10px; display:flex; align-items:center; gap:5px;}
+  .threshold-line input{
+    width:46px; background:var(--navy); border:1px solid var(--navy-line); color:#fff; border-radius:5px;
+    padding:2px 5px; font-size:10.5px; font-family:'IBM Plex Mono',monospace;
+  }
+  .lowstock-list{display:flex; flex-direction:column; gap:7px; max-height:190px; overflow-y:auto;}
+  .lowstock-item{display:flex; align-items:center; justify-content:space-between; font-size:12px; color:#D7DEEB;}
+  .lowstock-item b{font-weight:500;}
+  .lowstock-item span{color:#F0A8A8; font-family:'IBM Plex Mono',monospace; font-size:11.5px;}
+  .lowstock-empty{font-size:11.5px; color:#8792A6; font-style:italic;}
+
+  /* ---------------- Main ---------------- */
+  main{padding:22px 28px 60px; min-width:0;}
+
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:14px 20px; margin-bottom:22px;
+  }
+  .topbar-left{display:flex; align-items:center; gap:14px;}
+  .hamb{width:20px; height:20px; color:var(--ink-soft);}
+  .topbar h1{font-size:20px; margin:0; font-weight:800;}
+  .topbar .greet{font-size:12.5px; color:var(--ink-soft); margin-top:1px;}
+  .topbar-right{display:flex; align-items:center; gap:16px; flex-wrap:wrap;}
+  .date-pill{
+    display:flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:999px;
+    padding:8px 14px; font-size:12.5px; color:var(--ink-soft);
+  }
+  .date-pill svg{width:14px; height:14px;}
+  .bell{position:relative; width:20px; height:20px; color:var(--ink-soft); cursor:default;}
+  .bell-dot{
+    position:absolute; top:-6px; right:-8px; background:var(--red); color:#fff; font-size:9.5px;
+    font-weight:700; border-radius:999px; padding:1px 5px; font-family:'IBM Plex Mono',monospace;
+  }
+  .user{display:flex; align-items:center; gap:9px;}
+  .avatar{
+    width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg,var(--blue),var(--purple));
+    color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px;
+  }
+  .user .uname{font-size:13px; font-weight:700; line-height:1.15;}
+  .user .urole{font-size:11px; color:var(--ink-soft);}
+
+  .kpis{display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:22px;}
+  .kpi{
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:18px 18px 16px; display:flex; align-items:center; gap:14px;
+  }
+  .kpi-icon{
+    width:46px; height:46px; border-radius:12px; display:flex; align-items:center; justify-content:center; flex:0 0 auto;
+  }
+  .kpi-icon svg{width:22px; height:22px;}
+  .kpi .lbl{font-size:12.5px; color:var(--ink-soft); margin-bottom:2px;}
+  .kpi .num{font-size:23px; font-weight:800; line-height:1.1;}
+  .kpi .delta{font-size:11px; color:var(--green); margin-top:3px;}
+
+  .grid2{display:grid; grid-template-columns:1.7fr 1fr; gap:20px; align-items:start;}
+
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:20px; margin-bottom:20px;}
+  .card-head{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; flex-wrap:wrap;}
+  .card-head h2{margin:0; font-size:16.5px; font-weight:700;}
+  .link-btn{background:none; border:none; color:var(--blue); font-size:12.5px; font-weight:600; cursor:pointer; padding:0;}
+
+  .search-row{display:flex; gap:10px; margin-bottom:14px; flex-wrap:wrap;}
+  .search-box{
+    position:relative; flex:1; min-width:200px;
+  }
+  .search-box svg{position:absolute; left:12px; top:50%; transform:translateY(-50%); width:15px; height:15px; color:var(--ink-faint);}
+  .search-box input{
+    width:100%; padding:9px 12px 9px 34px; border-radius:9px; border:1px solid var(--line);
+    background:var(--bg); font-size:13.5px; color:var(--ink);
+  }
+  .search-box input:focus{border-color:var(--blue); background:#fff;}
+  .btn{
+    font-weight:600; font-size:13px; border-radius:9px; padding:9px 16px; cursor:pointer;
+    border:1px solid var(--line); background:var(--card); color:var(--ink);
+    display:inline-flex; align-items:center; gap:7px; white-space:nowrap;
+  }
+  .btn svg{width:14px; height:14px;}
+  .btn.primary{background:var(--blue); border-color:var(--blue); color:#fff;}
+  .btn.primary:hover{background:#265ec2;}
+  .btn:hover{background:var(--bg);}
+
+  .filter-panel{
+    display:none; gap:10px; flex-wrap:wrap; background:var(--bg); border:1px solid var(--line);
+    border-radius:9px; padding:12px; margin-bottom:14px;
+  }
+  .filter-panel.open{display:flex;}
+  .filter-field{display:flex; flex-direction:column; gap:5px;}
+  .filter-field label{font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-faint); font-family:'IBM Plex Mono',monospace;}
+  .filter-field select{padding:7px 10px; border-radius:7px; border:1px solid var(--line); font-size:12.5px; background:#fff; min-width:150px;}
+
+  .chips-row{display:flex; gap:7px; flex-wrap:wrap; margin-bottom:16px;}
+  .chip-filter{
+    font-family:'IBM Plex Mono',monospace; font-size:11.5px; border:1px solid var(--line); background:var(--bg);
+    color:var(--ink-soft); border-radius:999px; padding:6px 12px; cursor:pointer;
+  }
+  .chip-filter:hover{border-color:var(--blue);}
+  .chip-filter.active{background:var(--blue); border-color:var(--blue); color:#fff;}
+
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  thead th{
+    text-align:left; padding:10px 12px; font-size:11px; text-transform:uppercase; letter-spacing:.04em;
+    color:var(--ink-faint); border-bottom:1px solid var(--line); cursor:pointer; user-select:none; white-space:nowrap;
+  }
+  thead th:hover{color:var(--blue);}
+  thead th.num, tbody td.num{text-align:right;}
+  thead th .arrow{font-size:9px; opacity:.6;}
+  tbody td{padding:11px 12px; border-bottom:1px solid var(--line); vertical-align:middle;}
+  tbody tr:hover{background:var(--bg);}
+  td.cor-cell{display:flex; align-items:center; gap:9px; font-weight:500;}
+  .swatch{width:11px; height:11px; border-radius:50%; flex:0 0 auto; box-shadow:inset 0 0 0 1px rgba(0,0,0,.15);}
+  td.code{font-family:'IBM Plex Mono',monospace; color:var(--ink-soft); font-size:12px;}
+  .badge{
+    display:inline-block; font-size:11px; font-weight:700; padding:3px 10px; border-radius:999px;
+  }
+  .badge.ok{background:var(--green-soft); color:var(--green);}
+  .badge.low{background:var(--orange-soft); color:var(--orange);}
+  .action-btn{background:none; border:none; cursor:pointer; color:var(--ink-faint); padding:4px; border-radius:6px;}
+  .action-btn svg{width:15px; height:15px;}
+  .action-btn:hover{color:var(--red); background:var(--red-soft);}
+  .action-btn[disabled]{opacity:.3; cursor:default;}
+  .action-btn[disabled]:hover{background:none; color:var(--ink-faint);}
+  .empty-state{padding:40px 20px; text-align:center; color:var(--ink-faint); font-size:13.5px;}
+
+  .table-scroll{overflow-x:auto;}
+  .pager-row{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; flex-wrap:wrap;}
+  .pager-note{font-size:12px; color:var(--ink-soft);}
+  .pager{display:flex; gap:5px; align-items:center;}
+  .pg-btn{
+    min-width:30px; height:30px; border-radius:7px; border:1px solid var(--line); background:#fff;
+    color:var(--ink-soft); font-size:12.5px; cursor:pointer; font-family:'IBM Plex Mono',monospace;
+  }
+  .pg-btn:hover{border-color:var(--blue);}
+  .pg-btn.active{background:var(--blue); border-color:var(--blue); color:#fff;}
+  .pg-btn[disabled]{opacity:.4; cursor:default;}
+  .pg-ellipsis{color:var(--ink-faint); font-size:12px; padding:0 2px;}
+
+  /* movements */
+  .mv-list{display:flex; flex-direction:column; gap:12px;}
+  .mv-item{display:flex; align-items:flex-start; gap:10px;}
+  .mv-tag{
+    font-size:10px; font-weight:800; padding:3px 8px; border-radius:6px; flex:0 0 auto; margin-top:1px;
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .mv-tag.entrada{background:var(--green-soft); color:var(--green);}
+  .mv-tag.saida{background:var(--red-soft); color:var(--red);}
+  .mv-body{flex:1; min-width:0;}
+  .mv-desc{font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .mv-meta{font-size:11px; color:var(--ink-faint); margin-top:2px;}
+  .mv-val{font-family:'IBM Plex Mono',monospace; font-size:12.5px; font-weight:700; flex:0 0 auto;}
+  .mv-val.entrada{color:var(--green);}
+  .mv-val.saida{color:var(--red);}
+  .mv-empty{font-size:12.5px; color:var(--ink-faint); font-style:italic;}
+
+  /* donut */
+  .donut-wrap{display:flex; align-items:center; gap:18px; flex-wrap:wrap;}
+  .legend{display:flex; flex-direction:column; gap:9px; flex:1; min-width:150px;}
+  .legend-row{display:flex; align-items:center; gap:8px; font-size:12.5px;}
+  .legend-dot{width:10px; height:10px; border-radius:3px; flex:0 0 auto;}
+  .legend-name{flex:1; font-weight:500;}
+  .legend-val{color:var(--ink-soft); font-size:11.5px; white-space:nowrap;}
+
+  /* cores grid */
+  .cores-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px;}
+  .cor-chip{
+    display:flex; flex-direction:column; align-items:flex-start; gap:5px; background:var(--bg);
+    border:1px solid var(--line); border-radius:9px; padding:9px 10px;
+  }
+  .cor-chip .sw{width:16px; height:16px; border-radius:50%; box-shadow:inset 0 0 0 1px rgba(0,0,0,.15);}
+  .cor-chip .cn{font-size:11.5px; font-weight:600; line-height:1.2;}
+  .cor-chip .cm{font-size:10.5px; color:var(--ink-faint); font-family:'IBM Plex Mono',monospace;}
+
+  /* quick actions */
+  .quick-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:14px;}
+  .quick-tile{
+    display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:var(--radius);
+    border:1px solid var(--line); cursor:pointer; background:var(--card); text-align:left;
+  }
+  .quick-tile:hover{border-color:var(--blue);}
+  .quick-tile.disabled{opacity:.5; cursor:default;}
+  .quick-tile.disabled:hover{border-color:var(--line);}
+  .quick-icon{width:38px; height:38px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex:0 0 auto;}
+  .quick-icon svg{width:18px; height:18px;}
+  .quick-title{font-size:13.5px; font-weight:700;}
+  .quick-sub{font-size:11px; color:var(--ink-soft); margin-top:1px;}
+
+  /* form */
+  .form-grid{display:grid; grid-template-columns:1.3fr 1fr 1fr 0.9fr 0.7fr auto; gap:12px; align-items:end;}
+  .field label{display:block; font-size:11px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;}
+  .field input, .field select{width:100%; padding:9px 11px; border-radius:8px; border:1px solid var(--line); background:var(--bg); font-size:13.5px;}
+  .field input:focus, .field select:focus{border-color:var(--blue); background:#fff;}
+  #add-feedback{font-size:12.5px; color:var(--green); margin-top:12px; min-height:16px; font-weight:600;}
+  .subsection{margin-top:22px; border-top:1px solid var(--line); padding-top:16px;}
+  .subsection h3{font-size:13.5px; margin:0 0 10px;}
+  .mini-list{display:flex; flex-direction:column; gap:6px; max-height:200px; overflow-y:auto;}
+  .mini-row{display:flex; align-items:center; gap:10px; font-size:12.5px; background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px;}
+  .mini-row .info{flex:1; display:flex; gap:10px; flex-wrap:wrap; color:var(--ink-soft);}
+  .mini-row .info b{color:var(--ink);}
+  .mini-row .metros{font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--ink-soft);}
+  .del-btn{background:none; border:none; color:var(--ink-faint); cursor:pointer; font-size:14px; border-radius:6px; padding:3px 5px;}
+  .del-btn:hover{color:var(--red); background:var(--red-soft);}
+  .chips{display:flex; flex-wrap:wrap; gap:8px;}
+  .chip{display:inline-flex; align-items:center; gap:8px; background:var(--orange-soft); border:1px solid var(--line); border-radius:999px; padding:6px 8px 6px 12px; font-size:12px;}
+  .chip .chip-meta{color:var(--ink-soft); font-family:'IBM Plex Mono',monospace; font-size:10.5px;}
+  .muted-note{color:var(--ink-faint); font-size:12px; font-style:italic;}
+
+  .import-box{display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;}
+  .import-box .field{flex:1; min-width:200px;}
+  #file-input{display:none;}
+  #import-name{font-size:11.5px; color:var(--ink-soft); display:block; margin-top:8px;}
+
+  footer.appfoot{text-align:center; font-size:11.5px; color:var(--ink-faint); padding:20px 0 6px;}
+
+  @media (max-width:1080px){
+    .grid2{grid-template-columns:1fr;}
+    .kpis{grid-template-columns:repeat(2,1fr);}
+    .quick-grid{grid-template-columns:repeat(2,1fr);}
+    .form-grid{grid-template-columns:1fr 1fr;}
+    #add-form .btn{grid-column:1/-1;}
+  }
+  @media (max-width:820px){
+    .app{grid-template-columns:1fr;}
+    .sidebar{position:relative; height:auto; flex-direction:row; flex-wrap:wrap; align-items:center;}
+    nav.navlist{flex-direction:row; flex-wrap:wrap;}
+    .sidebar-spacer{display:none;}
+    .lowstock-panel{width:100%;}
+  }
+  @media (prefers-reduced-motion:reduce){ *{scroll-behavior:auto !important;} }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 48 48" fill="none">
+        <rect x="10" y="6" width="28" height="4" rx="1.5" fill="#5B8CF0"/>
+        <rect x="10" y="38" width="28" height="4" rx="1.5" fill="#5B8CF0"/>
+        <path d="M14 10 C14 10 34 16 34 24 C34 32 14 38 14 38" stroke="#D98A2B" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+        <path d="M34 10 C34 10 14 16 14 24 C14 32 34 38 34 38" stroke="#7A55C9" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <div class="name">Linda Têxtil</div>
+        <div class="sub">Controle de Estoque</div>
+      </div>
+    </div>
+
+    <nav class="navlist">
+      <button class="navlink active" data-target="top">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        Dashboard
+      </button>
+      <button class="navlink" data-target="view-materiais">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7l-8-4-8 4 8 4 8-4z"/><path d="M4 7v10l8 4 8-4V7"/></svg>
+        Materiais
+      </button>
+      <button class="navlink" data-target="view-cores">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="8" r="1.6" fill="currentColor" stroke="none"/><circle cx="16" cy="13" r="1.6" fill="currentColor" stroke="none"/><circle cx="8" cy="13" r="1.6" fill="currentColor" stroke="none"/></svg>
+        Cores
+      </button>
+      <button class="navlink" data-target="view-estoque">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>
+        Estoque
+      </button>
+      <button class="navlink" data-target="view-adicionar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Adicionar Produto
+      </button>
+      <button class="navlink" data-target="view-saida">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+        Registrar Saída
+      </button>
+      <div class="nav-divider"></div>
+      <div class="navlink disabled"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>Movimentações<span class="soon">em breve</span></div>
+      <div class="navlink disabled"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>Relatórios<span class="soon">em breve</span></div>
+      <div class="navlink disabled"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Histórico<span class="soon">em breve</span></div>
+      <div class="navlink disabled"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Usuários<span class="soon">em breve</span></div>
+      <div class="navlink disabled"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Configurações<span class="soon">em breve</span></div>
+    </nav>
+
+    <div class="sidebar-spacer"></div>
+
+    <div class="lowstock-panel">
+      <div class="lowstock-head">
+        <h4>Estoque Baixo</h4>
+        <span class="lowstock-count" id="lowstock-count">0</span>
+      </div>
+      <div class="threshold-line">abaixo de <input type="number" id="threshold-input" min="1" step="1" value="20"> m</div>
+      <div class="lowstock-list" id="lowstock-list"></div>
+    </div>
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <main id="top">
+    <div class="topbar">
+      <div class="topbar-left">
+        <svg class="hamb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <div>
+          <h1>Dashboard</h1>
+          <div class="greet">Bem-vindo, Rafael!</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="date-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span id="today-date"></span>
+        </div>
+        <div class="bell">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span class="bell-dot" id="bell-count">0</span>
+        </div>
+        <div class="user">
+          <div class="avatar">RO</div>
+          <div>
+            <div class="uname">Rafael Oliveira</div>
+            <div class="urole">Administrador</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="grid2">
+      <!-- LEFT COLUMN -->
+      <div>
+        <div class="card" id="view-estoque">
+          <div class="card-head">
+            <h2>Estoque Atual</h2>
+          </div>
+          <div class="search-row">
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="search" placeholder="Buscar material, cor ou código…">
+            </div>
+            <button class="btn primary" id="search-btn">Buscar</button>
+            <button class="btn" id="filter-toggle">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
+              Filtros
+            </button>
+          </div>
+          <div class="filter-panel" id="filter-panel">
+            <div class="filter-field">
+              <label>Situação</label>
+              <select id="filter-situacao">
+                <option value="Todos">Todas</option>
+                <option value="OK">OK</option>
+                <option value="Baixo">Baixo</option>
+              </select>
+            </div>
+          </div>
+          <div class="chips-row" id="tipo-chips"></div>
+
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th data-key="tipo">Material <span class="arrow" id="arrow-tipo"></span></th>
+                  <th data-key="cor">Cor <span class="arrow" id="arrow-cor"></span></th>
+                  <th data-key="codigo">Código <span class="arrow" id="arrow-codigo"></span></th>
+                  <th class="num" data-key="pecas">Peças (Rolos) <span class="arrow" id="arrow-pecas"></span></th>
+                  <th class="num" data-key="metros">Metros <span class="arrow" id="arrow-metros"></span></th>
+                  <th>Situação</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="table-body"></tbody>
+            </table>
+            <div class="empty-state" id="empty-state" hidden>Nenhum resultado para essa busca.</div>
+          </div>
+          <div class="pager-row">
+            <span class="pager-note" id="pager-note"></span>
+            <div class="pager" id="pager"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Ações Rápidas</h2></div>
+          <div class="quick-grid">
+            <button class="quick-tile" data-target="view-adicionar" data-focus="f-metros">
+              <div class="quick-icon" style="background:var(--blue-soft)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2"><path d="M12 5v14M5 12l7-7 7 7"/></svg></div>
+              <div><div class="quick-title">Nova Peça</div><div class="quick-sub">Registrar entrada</div></div>
+            </button>
+            <button class="quick-tile" data-target="view-saida" data-focus="s-tipo">
+              <div class="quick-icon" style="background:var(--red-soft)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2"><path d="M12 19V5M5 12l7 7 7-7"/></svg></div>
+              <div><div class="quick-title">Registrar Saída</div><div class="quick-sub">Retirar peça do estoque</div></div>
+            </button>
+            <button class="quick-tile" data-target="view-adicionar" data-focus="f-tipo">
+              <div class="quick-icon" style="background:var(--green-soft)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div>
+              <div><div class="quick-title">Novo Material</div><div class="quick-sub">Cadastrar tipo novo</div></div>
+            </button>
+            <button class="quick-tile disabled" disabled>
+              <div class="quick-icon" style="background:var(--purple-soft)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--purple)" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></div>
+              <div><div class="quick-title">Relatórios</div><div class="quick-sub">Em breve</div></div>
+            </button>
+          </div>
+        </div>
+
+        <div class="card" id="view-adicionar">
+          <div class="card-head"><h2>Adicionar Produto</h2><span class="pager-note">novas peças entram direto no estoque</span></div>
+          <form id="add-form" autocomplete="off">
+            <div class="form-grid">
+              <div class="field">
+                <label for="f-tipo">Tipo de tecido (Material)</label>
+                <input type="text" id="f-tipo" list="tipos-list" placeholder="Ex: Algodão, Viscose…" required>
+                <datalist id="tipos-list"></datalist>
+              </div>
+              <div class="field">
+                <label for="f-cor">Cor</label>
+                <input type="text" id="f-cor" list="cores-list" placeholder="Ex: Vermelho" required>
+                <datalist id="cores-list"></datalist>
+              </div>
+              <div class="field">
+                <label for="f-codigo">Código</label>
+                <input type="text" id="f-codigo" placeholder="Opcional">
+              </div>
+              <div class="field">
+                <label for="f-metros">Metros / peça</label>
+                <input type="number" id="f-metros" min="0" step="0.1" placeholder="0,0" required>
+              </div>
+              <div class="field">
+                <label for="f-pecas">Peças</label>
+                <input type="number" id="f-pecas" min="1" step="1" value="1">
+              </div>
+              <button type="submit" class="btn primary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                Adicionar
+              </button>
+            </div>
+          </form>
+          <div id="add-feedback"></div>
+
+          <div class="subsection">
+            <h3>Importar planilha (.xlsx)</h3>
+            <div class="import-box">
+              <div class="field">
+                <label for="import-tipo">Tipo de tecido desta planilha</label>
+                <input type="text" id="import-tipo" placeholder="Ex: Viscolinho">
+              </div>
+              <button class="btn" id="upload-btn" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Selecionar arquivo
+              </button>
+              <input type="file" id="file-input" accept=".xlsx,.xls">
+            </div>
+            <span id="import-name"></span>
+            <div class="chips" id="imports-list" style="margin-top:10px;"></div>
+          </div>
+        </div>
+
+        <div class="card" id="view-saida">
+          <div class="card-head"><h2>Registrar Saída</h2><span class="pager-note">retira metros de uma peça específica — ao zerar, a peça some do estoque</span></div>
+          <form id="saida-form" autocomplete="off">
+            <div class="form-grid" style="grid-template-columns:1fr 1fr 1fr 1.3fr 0.9fr auto;">
+              <div class="field">
+                <label for="s-tipo">Tipo de tecido</label>
+                <select id="s-tipo" required><option value="">Selecione…</option></select>
+              </div>
+              <div class="field">
+                <label for="s-cor">Cor</label>
+                <select id="s-cor" required><option value="">Selecione…</option></select>
+              </div>
+              <div class="field">
+                <label for="s-codigo">Código</label>
+                <select id="s-codigo" required><option value="">Selecione…</option></select>
+              </div>
+              <div class="field">
+                <label for="s-rolo">Peça / rolo</label>
+                <select id="s-rolo" required><option value="">Selecione…</option></select>
+              </div>
+              <div class="field">
+                <label for="s-metros">Metros a retirar</label>
+                <input type="number" id="s-metros" min="0" step="0.1" placeholder="0,0" required>
+              </div>
+              <button type="submit" class="btn primary">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+                Retirar
+              </button>
+            </div>
+          </form>
+          <div id="saida-feedback" style="font-size:12.5px; margin-top:12px; min-height:16px; font-weight:600;"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN -->
+      <div>
+        <div class="card">
+          <div class="card-head">
+            <h2>Movimentações Recentes</h2>
+            <button class="link-btn" id="mv-toggle">Ver todas</button>
+          </div>
+          <div class="mv-list" id="mv-list"></div>
+        </div>
+
+        <div class="card" id="view-cores">
+          <div class="card-head"><h2>Gráfico de Metragem por Material</h2></div>
+          <div class="donut-wrap" id="donut-wrap"></div>
+        </div>
+
+        <div class="card" id="view-materiais">
+          <div class="card-head"><h2>Cores em Estoque</h2></div>
+          <div class="cores-grid" id="cores-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="appfoot">© 2026 Linda Têxtil — Todos os direitos reservados. · Estoque compartilhado: qualquer pessoa com este link vê e edita os mesmos dados.</footer>
+  </main>
+</div>
+
+<script>
+/* ---------------- Color swatch map ---------------- */
+const COLOR_MAP = {
+  "Amarelo":"#E8B923", "Azul":"#2F6FA6", "Azul Bebê":"#A8CCE0", "Azul Jeans":"#4A6E8A",
+  "Azul Marinho":"#1B2A4A", "Azul Bic":"#1E5DA8", "Bege":"#D9C6A0", "Branco":"#EFEAdc",
+  "Cinza":"#9B9184", "Coral":"#E8836A", "Laranja":"#E07A2C", "Lilás":"#B79FC9",
+  "Marinho":"#223A5E", "Marrom":"#6B4226", "Militar":"#6B6B47", "Natural":"#E4D9BE",
+  "Pink":"#E15A97", "Preto":"#221F1C", "Rosa":"#E8A0B4", "Rose":"#D98C93",
+  "Royal":"#29459E", "Salmão":"#E8987E", "Terracota":"#C1663F", "Verde":"#4B7A45",
+  "Verde Esmerald":"#1F7A5C", "Verde Menta":"#9FD6BD", "Verde Militar":"#5C6E3C",
+  "Vermelho":"#B23A2E", "Vinho":"#5E1F2E", "Off White":"#EDE7D6"
+};
+function swatchColor(cor){ return COLOR_MAP[cor] || "#8A8272"; }
+const DONUT_PALETTE = ['#2F6FE0','#2E9A5E','#7A55C9','#D98A2B','#D64545','#3AA6A6','#9AA3AF'];
+
+/* ---------------- Embedded original data ---------------- */
+const BASE_RAW = [{"Cor": "Marrom", "Código": "E50", "Metro": 80.7}, {"Cor": "Marrom", "Código": "E50", "Metro": 51.7}, {"Cor": "Marrom", "Código": "E50", "Metro": 62.8}, {"Cor": "Marrom", "Código": "E50", "Metro": 55.3}, {"Cor": "Marrom", "Código": "E50", "Metro": 52.3}, {"Cor": "Marrom", "Código": "E50", "Metro": 62.7}, {"Cor": "Marrom", "Código": "E50", "Metro": 69.6}, {"Cor": "Marrom", "Código": "E50", "Metro": 74.2}, {"Cor": "Marrom", "Código": "E50", "Metro": 74.3}, {"Cor": "Marrom", "Código": "E50", "Metro": 62.9}, {"Cor": "Marrom", "Código": "E50", "Metro": 72.3}, {"Cor": "Marrom", "Código": "E50", "Metro": 57.2}, {"Cor": "Marrom", "Código": "E50", "Metro": 60.4}, {"Cor": "Marrom", "Código": "E56", "Metro": 67.7}, {"Cor": "Marrom", "Código": "E56", "Metro": 64.9}, {"Cor": "Marrom", "Código": "E56", "Metro": 52.6}, {"Cor": "Marrom", "Código": "E56", "Metro": 42.7}, {"Cor": "Marrom", "Código": "E56", "Metro": 61.4}, {"Cor": "Marrom", "Código": "E56", "Metro": 60.7}, {"Cor": "Marrom", "Código": "E56", "Metro": 61.6}, {"Cor": "Marrom", "Código": "E56", "Metro": 65.8}, {"Cor": "Marrom", "Código": "E56", "Metro": 63.7}, {"Cor": "Marrom", "Código": "E56", "Metro": 35.0}, {"Cor": "Marrom", "Código": "E56", "Metro": 54.9}, {"Cor": "Marrom", "Código": "E56", "Metro": 48.1}, {"Cor": "Marrom", "Código": "E56", "Metro": 76.9}, {"Cor": "Marrom", "Código": "E56", "Metro": 60.0}, {"Cor": "Marrom", "Código": "E56", "Metro": 65.7}, {"Cor": "Marrom", "Código": "E56", "Metro": 57.2}, {"Cor": "Marrom", "Código": "E56", "Metro": 64.8}, {"Cor": "Marrom", "Código": "E56", "Metro": 60.4}, {"Cor": "Marrom", "Código": "E56", "Metro": 59.2}, {"Cor": "Marrom", "Código": "E56", "Metro": 40.3}, {"Cor": "Marrom", "Código": "E56", "Metro": 66.8}, {"Cor": "Marrom", "Código": "E56", "Metro": 56.4}, {"Cor": "Marrom", "Código": "E56", "Metro": 71.8}, {"Cor": "Marrom", "Código": "E56", "Metro": 62.6}, {"Cor": "Marrom", "Código": "E56", "Metro": 53.5}, {"Cor": "Marrom", "Código": "E56", "Metro": 52.9}, {"Cor": "Marrom", "Código": "E56", "Metro": 61.9}, {"Cor": "Marrom", "Código": "E56", "Metro": 55.4}, {"Cor": "Marrom", "Código": "E56", "Metro": 56.9}, {"Cor": "Marrom", "Código": "E56", "Metro": 63.8}, {"Cor": "Marrom", "Código": "E56", "Metro": 69.9}, {"Cor": "Marrom", "Código": "E56", "Metro": 66.1}, {"Cor": "Marrom", "Código": "E56", "Metro": 61.8}, {"Cor": "Marrom", "Código": "E56", "Metro": 61.6}, {"Cor": "Marrom", "Código": "E56", "Metro": 40.0}, {"Cor": "Marrom", "Código": "E56", "Metro": 64.5}, {"Cor": "Marrom", "Código": "E56", "Metro": 68.4}, {"Cor": "Marrom", "Código": "E56", "Metro": 77.1}, {"Cor": "Marrom", "Código": "E56", "Metro": 62.7}, {"Cor": "Marrom", "Código": "E56", "Metro": 62.5}, {"Cor": "Marrom", "Código": "E56", "Metro": 63.5}, {"Cor": "Marrom", "Código": "E56", "Metro": 50.4}, {"Cor": "Marrom", "Código": "E56", "Metro": 62.9}, {"Cor": "Marrom", "Código": "E56", "Metro": 45.7}, {"Cor": "Marrom", "Código": "E56", "Metro": 67.1}, {"Cor": "Marrom", "Código": "E56", "Metro": 75.8}, {"Cor": "Marrom", "Código": "E56", "Metro": 61.4}, {"Cor": "Marrom", "Código": "E56", "Metro": 61.3}, {"Cor": "Marrom", "Código": "E56", "Metro": 69.1}, {"Cor": "Marrom", "Código": "E56", "Metro": 66.9}, {"Cor": "Marrom", "Código": "E56", "Metro": 66.9}, {"Cor": "Marrom", "Código": "E56", "Metro": 72.2}, {"Cor": "Marrom", "Código": "E56", "Metro": 64.1}, {"Cor": "Marrom", "Código": "E56", "Metro": 63.4}, {"Cor": "Marrom", "Código": "E56", "Metro": 63.6}, {"Cor": "Marrom", "Código": "E56", "Metro": 61.4}, {"Cor": "Marrom", "Código": "E56", "Metro": 77.9}, {"Cor": "Marrom", "Código": "E56", "Metro": 62.1}, {"Cor": "Marrom", "Código": "E56", "Metro": 77.1}, {"Cor": "Marrom", "Código": "E56", "Metro": 73.1}, {"Cor": "Marrom", "Código": "E56", "Metro": 51.9}, {"Cor": "Marrom", "Código": "E56", "Metro": 61.8}, {"Cor": "Marrom", "Código": "E56", "Metro": 75.8}, {"Cor": "Marrom", "Código": "E56", "Metro": 62.6}, {"Cor": "Marrom", "Código": "E56", "Metro": 59.8}, {"Cor": "Marrom", "Código": "E56", "Metro": 46.9}, {"Cor": "Marrom", "Código": "E45", "Metro": 55.7}, {"Cor": "Marrom", "Código": "E45", "Metro": 67.9}, {"Cor": "Marrom", "Código": "E45", "Metro": 59.5}, {"Cor": "Marrom", "Código": "E45", "Metro": 74.5}, {"Cor": "Marrom", "Código": "E45", "Metro": 49.8}, {"Cor": "Marrom", "Código": "E45", "Metro": 63.5}, {"Cor": "Marrom", "Código": "E45", "Metro": 62.6}, {"Cor": "Marrom", "Código": "E45", "Metro": 58.8}, {"Cor": "Marrom", "Código": "E45", "Metro": 52.7}, {"Cor": "Marrom", "Código": "E45", "Metro": 64.2}, {"Cor": "Marrom", "Código": "E45", "Metro": 58.2}, {"Cor": "Marrom", "Código": "E45", "Metro": 68.4}, {"Cor": "Cinza", "Código": "D74", "Metro": 50.0}, {"Cor": "Cinza", "Código": "D74", "Metro": 60.0}, {"Cor": "Cinza", "Código": "D74", "Metro": 50.0}, {"Cor": "Cinza", "Código": "D74", "Metro": 50.0}, {"Cor": "Cinza", "Código": "D74", "Metro": 51.1}, {"Cor": "Cinza", "Código": "D74", "Metro": 50.0}, {"Cor": "Cinza", "Código": "D74", "Metro": 50.0}, {"Cor": "Cinza", "Código": "D74", "Metro": 40.0}, {"Cor": "Cinza", "Código": "D74", "Metro": 47.4}, {"Cor": "Cinza", "Código": "D56", "Metro": 50.0}, {"Cor": "Cinza", "Código": "D56", "Metro": 33.0}, {"Cor": "Cinza", "Código": "D56", "Metro": 50.0}, {"Cor": "Cinza", "Código": "D56", "Metro": 50.0}, {"Cor": "Cinza", "Código": "D56", "Metro": 50.0}, {"Cor": "Cinza", "Código": "D56", "Metro": 54.0}, {"Cor": "Cinza", "Código": "D56", "Metro": 47.0}, {"Cor": "Cinza", "Código": "D56", "Metro": 50.0}, {"Cor": "Cinza", "Código": "D56", "Metro": 50.0}, {"Cor": "Cinza", "Código": "D56", "Metro": 50.0}, {"Cor": "Cinza", "Código": "D56", "Metro": 50.0}, {"Cor": "Cinza", "Código": "D56", "Metro": 50.0}, {"Cor": "Cinza", "Código": "D56", "Metro": 50.0}, {"Cor": "Cinza", "Código": "D56", "Metro": 0.0}, {"Cor": "Bege", "Código": "G09A", "Metro": 55.9}, {"Cor": "Bege", "Código": "G09A", "Metro": 50.1}, {"Cor": "Bege", "Código": "G09A", "Metro": 54.5}, {"Cor": "Bege", "Código": "G09A", "Metro": 51.1}, {"Cor": "Bege", "Código": "G09A", "Metro": 61.0}, {"Cor": "Bege", "Código": "G09A", "Metro": 60.0}, {"Cor": "Bege", "Código": "G09A", "Metro": 60.0}, {"Cor": "Bege", "Código": "G09A", "Metro": 54.7}, {"Cor": "Bege", "Código": "G09A", "Metro": 51.5}, {"Cor": "Bege", "Código": "G09A", "Metro": 55.0}, {"Cor": "Bege", "Código": "G09A", "Metro": 60.1}, {"Cor": "Bege", "Código": "G09A", "Metro": 57.6}, {"Cor": "Bege", "Código": "G09A", "Metro": 50.0}, {"Cor": "Bege", "Código": "G09A", "Metro": 64.2}, {"Cor": "Bege", "Código": "G09A", "Metro": 61.0}, {"Cor": "Bege", "Código": "G09A", "Metro": 62.1}, {"Cor": "Bege", "Código": "G09A", "Metro": 66.1}, {"Cor": "Bege", "Código": "G09A", "Metro": 63.0}, {"Cor": "Bege", "Código": "G09A", "Metro": 50.9}, {"Cor": "Bege", "Código": "G09A", "Metro": 52.1}, {"Cor": "Bege", "Código": "G09A", "Metro": 60.7}, {"Cor": "Bege", "Código": "G09A", "Metro": 62.0}, {"Cor": "Bege", "Código": "G09A", "Metro": 57.4}, {"Cor": "Laranja", "Código": "J46", "Metro": 62.0}, {"Cor": "Laranja", "Código": "J46", "Metro": 50.0}, {"Cor": "Laranja", "Código": "J46", "Metro": 57.0}, {"Cor": "Laranja", "Código": "J46", "Metro": 53.5}, {"Cor": "Laranja", "Código": "J46", "Metro": 51.1}, {"Cor": "Laranja", "Código": "J46", "Metro": 52.7}, {"Cor": "Laranja", "Código": "J46", "Metro": 51.6}, {"Cor": "Laranja", "Código": "J46", "Metro": 68.5}, {"Cor": "Laranja", "Código": "J46", "Metro": 50.9}, {"Cor": "Laranja", "Código": "J46", "Metro": 49.0}, {"Cor": "Laranja", "Código": "J46", "Metro": 61.2}, {"Cor": "Laranja", "Código": "J46", "Metro": 64.1}, {"Cor": "Laranja", "Código": "J46", "Metro": 48.8}, {"Cor": "Laranja", "Código": "J46", "Metro": 57.0}, {"Cor": "Laranja", "Código": "J46", "Metro": 50.0}, {"Cor": "Laranja", "Código": "J46", "Metro": 47.0}, {"Cor": "Laranja", "Código": "J46", "Metro": 50.0}, {"Cor": "Laranja", "Código": "J07", "Metro": 50.0}, {"Cor": "Laranja", "Código": "J07", "Metro": 50.0}, {"Cor": "Laranja", "Código": "J07", "Metro": 50.0}, {"Cor": "Laranja", "Código": "J07", "Metro": 50.0}, {"Cor": "Laranja", "Código": "J07", "Metro": 50.0}, {"Cor": "Laranja", "Código": "J07", "Metro": 50.0}, {"Cor": "Laranja", "Código": "J07", "Metro": 50.0}, {"Cor": "Laranja", "Código": "J07", "Metro": 50.0}, {"Cor": "Laranja", "Código": "J07", "Metro": 50.0}, {"Cor": "Laranja", "Código": "J07", "Metro": 47.0}, {"Cor": "Laranja", "Código": "J07", "Metro": 50.0}, {"Cor": "Laranja", "Código": "J07", "Metro": 45.0}, {"Cor": "Laranja", "Código": "#417", "Metro": 50.0}, {"Cor": "Laranja", "Código": "#417", "Metro": 50.0}, {"Cor": "Laranja", "Código": "#417", "Metro": 50.0}, {"Cor": "Laranja", "Código": "#417", "Metro": 60.0}, {"Cor": "Laranja", "Código": "#417", "Metro": 50.0}, {"Cor": "Laranja", "Código": "#417", "Metro": 50.0}, {"Cor": "Laranja", "Código": "#417", "Metro": 50.0}, {"Cor": "Laranja", "Código": "#417", "Metro": 50.0}, {"Cor": "Laranja", "Código": "#417", "Metro": 50.0}, {"Cor": "Laranja", "Código": "#417", "Metro": 50.0}, {"Cor": "Laranja", "Código": "#417", "Metro": 0.0}, {"Cor": "Rose", "Código": "K15A", "Metro": 69.0}, {"Cor": "Rose", "Código": "K15A", "Metro": 47.5}, {"Cor": "Rose", "Código": "K15A", "Metro": 48.1}, {"Cor": "Rose", "Código": "K15A", "Metro": 62.0}, {"Cor": "Rose", "Código": "K15A", "Metro": 61.3}, {"Cor": "Rose", "Código": "K15A", "Metro": 56.6}, {"Cor": "Rose", "Código": "K15A", "Metro": 60.5}, {"Cor": "Rose", "Código": "K15A", "Metro": 48.4}, {"Cor": "Rose", "Código": "K15A", "Metro": 67.2}, {"Cor": "Rose", "Código": "K15A", "Metro": 62.3}, {"Cor": "Rose", "Código": "K15A", "Metro": 59.0}, {"Cor": "Rose", "Código": "K15A", "Metro": 45.3}, {"Cor": "Rose", "Código": "K15A", "Metro": 65.1}, {"Cor": "Rose", "Código": "K15A", "Metro": 53.6}, {"Cor": "Rose", "Código": "K15A", "Metro": 60.1}, {"Cor": "Rose", "Código": "K15A", "Metro": 67.6}, {"Cor": "Rose", "Código": "K15A", "Metro": 58.0}, {"Cor": "Rose", "Código": "K15A", "Metro": 57.2}, {"Cor": "Rose", "Código": "K15A", "Metro": 59.8}, {"Cor": "Rose", "Código": "K15A", "Metro": 59.2}, {"Cor": "Rose", "Código": "K15A", "Metro": 66.9}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 77.1}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 64.4}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 43.3}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 45.2}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 45.0}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 66.9}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 62.0}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 63.5}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 72.0}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 65.1}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 67.5}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 61.6}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 42.4}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 40.0}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 52.9}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 49.1}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 49.7}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 64.6}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 46.4}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 60.3}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 63.4}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 53.6}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 50.2}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 52.1}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 52.8}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 63.5}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 72.0}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 63.5}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 66.7}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 65.3}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 43.9}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 65.0}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 51.8}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 66.5}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 66.8}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 61.8}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 43.0}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 63.9}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 51.7}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 61.0}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 59.5}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 49.7}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 50.1}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 40.1}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 41.1}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 50.9}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 57.9}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 53.6}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 71.6}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 61.5}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 63.4}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 66.4}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 69.4}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 63.1}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 64.0}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 60.6}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 64.0}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 64.1}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 64.5}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 61.1}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 66.5}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 65.1}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 67.6}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 65.3}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 58.6}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 64.3}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 63.7}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 66.8}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 61.8}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 66.9}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 67.1}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 46.9}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 61.9}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 61.3}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 60.2}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 66.4}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 67.0}, {"Cor": "Natural", "Código": "(sem código)", "Metro": 68.1}, {"Cor": "Terracota", "Código": "F16", "Metro": 63.8}, {"Cor": "Terracota", "Código": "F16", "Metro": 45.5}, {"Cor": "Terracota", "Código": "F16", "Metro": 63.1}, {"Cor": "Terracota", "Código": "F16", "Metro": 43.2}, {"Cor": "Terracota", "Código": "F16", "Metro": 47.5}, {"Cor": "Terracota", "Código": "F16", "Metro": 62.3}, {"Cor": "Terracota", "Código": "F16", "Metro": 59.5}, {"Cor": "Terracota", "Código": "F16", "Metro": 66.7}, {"Cor": "Terracota", "Código": "F16", "Metro": 63.0}, {"Cor": "Terracota", "Código": "F16", "Metro": 51.3}, {"Cor": "Terracota", "Código": "F16", "Metro": 59.2}, {"Cor": "Terracota", "Código": "F16", "Metro": 63.0}, {"Cor": "Terracota", "Código": "F16", "Metro": 34.3}, {"Cor": "Terracota", "Código": "F16", "Metro": 44.1}, {"Cor": "Terracota", "Código": "F16", "Metro": 64.9}, {"Cor": "Terracota", "Código": "F16", "Metro": 48.7}, {"Cor": "Terracota", "Código": "F16", "Metro": 57.8}, {"Cor": "Terracota", "Código": "F16", "Metro": 72.5}, {"Cor": "Terracota", "Código": "F16", "Metro": 57.8}, {"Cor": "Terracota", "Código": "F16", "Metro": 51.4}, {"Cor": "Salmão", "Código": "K48", "Metro": 62.6}, {"Cor": "Salmão", "Código": "K48", "Metro": 49.0}, {"Cor": "Salmão", "Código": "K48", "Metro": 50.0}, {"Cor": "Salmão", "Código": "K48", "Metro": 49.3}, {"Cor": "Salmão", "Código": "K48", "Metro": 48.1}, {"Cor": "Salmão", "Código": "K48", "Metro": 46.1}, {"Cor": "Salmão", "Código": "K48", "Metro": 63.2}, {"Cor": "Salmão", "Código": "K48", "Metro": 62.6}, {"Cor": "Salmão", "Código": "K48", "Metro": 48.3}, {"Cor": "Salmão", "Código": "K48", "Metro": 64.5}, {"Cor": "Salmão", "Código": "K48", "Metro": 63.4}, {"Cor": "Salmão", "Código": "K48", "Metro": 51.8}, {"Cor": "Salmão", "Código": "K48", "Metro": 41.2}, {"Cor": "Salmão", "Código": "K48", "Metro": 54.8}, {"Cor": "Salmão", "Código": "K48", "Metro": 58.7}, {"Cor": "Salmão", "Código": "K48", "Metro": 41.2}, {"Cor": "Salmão", "Código": "K48", "Metro": 43.0}, {"Cor": "Salmão", "Código": "K48", "Metro": 61.1}, {"Cor": "Bege", "Código": "G08", "Metro": 51.4}, {"Cor": "Bege", "Código": "G08", "Metro": 51.6}, {"Cor": "Bege", "Código": "G08", "Metro": 63.6}, {"Cor": "Bege", "Código": "G08", "Metro": 52.0}, {"Cor": "Bege", "Código": "G08", "Metro": 50.0}, {"Cor": "Bege", "Código": "G08", "Metro": 49.1}, {"Cor": "Bege", "Código": "G08", "Metro": 50.0}, {"Cor": "Bege", "Código": "G08", "Metro": 64.3}, {"Cor": "Bege", "Código": "G08", "Metro": 48.7}, {"Cor": "Bege", "Código": "G08", "Metro": 49.7}, {"Cor": "Bege", "Código": "G08", "Metro": 53.5}, {"Cor": "Bege", "Código": "G08", "Metro": 53.1}, {"Cor": "Bege", "Código": "G08", "Metro": 52.2}, {"Cor": "Bege", "Código": "G08", "Metro": 63.3}, {"Cor": "Bege", "Código": "B37A", "Metro": 61.7}, {"Cor": "Bege", "Código": "B37A", "Metro": 63.0}, {"Cor": "Bege", "Código": "B37A", "Metro": 61.0}, {"Cor": "Bege", "Código": "B37A", "Metro": 64.5}, {"Cor": "Bege", "Código": "B37A", "Metro": 57.1}, {"Cor": "Bege", "Código": "B37A", "Metro": 59.5}, {"Cor": "Bege", "Código": "B37A", "Metro": 51.5}, {"Cor": "Bege", "Código": "B37A", "Metro": 53.4}, {"Cor": "Bege", "Código": "B37A", "Metro": 63.8}, {"Cor": "Bege", "Código": "B37A", "Metro": 49.9}, {"Cor": "Bege", "Código": "B37A", "Metro": 53.1}, {"Cor": "Bege", "Código": "B37A", "Metro": 46.7}, {"Cor": "Bege", "Código": "B37A", "Metro": 53.1}, {"Cor": "Bege", "Código": "B37A", "Metro": 53.7}, {"Cor": "Bege", "Código": "B37A", "Metro": 53.5}, {"Cor": "Bege", "Código": "B37A", "Metro": 55.0}, {"Cor": "Bege", "Código": "B37A", "Metro": 61.7}, {"Cor": "Bege", "Código": "B37A", "Metro": 56.4}, {"Cor": "Bege", "Código": "B37A", "Metro": 58.9}, {"Cor": "Bege", "Código": "B37A", "Metro": 65.9}, {"Cor": "Bege", "Código": "B37A", "Metro": 60.0}, {"Cor": "Bege", "Código": "B37A", "Metro": 61.4}, {"Cor": "Bege", "Código": "B37A", "Metro": 53.6}, {"Cor": "Bege", "Código": "B37A", "Metro": 58.0}, {"Cor": "Bege", "Código": "B37A", "Metro": 50.0}, {"Cor": "Bege", "Código": "B37A", "Metro": 42.2}, {"Cor": "Bege", "Código": "B37A", "Metro": 63.8}, {"Cor": "Bege", "Código": "C12", "Metro": 50.0}, {"Cor": "Bege", "Código": "C12", "Metro": 50.0}, {"Cor": "Bege", "Código": "C12", "Metro": 50.0}, {"Cor": "Bege", "Código": "C12", "Metro": 50.0}, {"Cor": "Bege", "Código": "C26", "Metro": 46.0}, {"Cor": "Bege", "Código": "C26", "Metro": 50.0}, {"Cor": "Bege", "Código": "C26", "Metro": 48.0}, {"Cor": "Bege", "Código": "C26", "Metro": 50.0}, {"Cor": "Bege", "Código": "C26", "Metro": 44.2}, {"Cor": "Bege", "Código": "C26", "Metro": 51.0}, {"Cor": "Bege", "Código": "C26", "Metro": 53.3}, {"Cor": "Bege", "Código": "New caqui 672", "Metro": 50.0}, {"Cor": "Bege", "Código": "New caqui 672", "Metro": 33.0}, {"Cor": "Bege", "Código": "New caqui 672", "Metro": 50.0}, {"Cor": "Bege", "Código": "New caqui 672", "Metro": 50.0}, {"Cor": "Bege", "Código": "New caqui 672", "Metro": 50.0}, {"Cor": "Bege", "Código": "New caqui 672", "Metro": 50.0}, {"Cor": "Bege", "Código": "New caqui 672", "Metro": 50.0}, {"Cor": "Bege", "Código": "New caqui 672", "Metro": 50.0}, {"Cor": "Bege", "Código": "New caqui 672", "Metro": 50.0}, {"Cor": "Bege", "Código": "New caqui 672", "Metro": 50.0}, {"Cor": "Bege", "Código": "New caqui 672", "Metro": 57.0}, {"Cor": "Bege", "Código": "B48", "Metro": 44.0}, {"Cor": "Bege", "Código": "B48", "Metro": 42.0}, {"Cor": "Bege", "Código": "B48", "Metro": 46.0}, {"Cor": "Bege", "Código": "B48", "Metro": 50.0}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 56.2}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 43.3}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 51.1}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 63.1}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 66.4}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 69.1}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 59.5}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 71.6}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 50.6}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 44.5}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 64.5}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 66.3}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 50.2}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 56.6}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 61.2}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 50.4}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 70.8}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 61.7}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 65.5}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 73.5}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 59.7}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 61.7}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 60.3}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 71.3}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 60.4}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 58.8}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 67.1}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 67.4}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 62.7}, {"Cor": "Verde Esmerald", "Código": "T19", "Metro": 50.2}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 67.7}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 70.0}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 67.8}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 58.4}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 67.4}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 67.5}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 48.1}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 38.7}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 62.1}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 44.2}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 62.1}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 64.7}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 54.2}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 61.5}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 50.1}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 63.3}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 57.6}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 45.0}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 63.0}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 50.3}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 59.3}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 48.4}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 67.3}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 61.6}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 61.5}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 66.1}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 67.3}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 66.7}, {"Cor": "Verde Militar", "Código": "W27", "Metro": 66.2}, {"Cor": "Militar", "Código": "W24", "Metro": 38.0}, {"Cor": "Militar", "Código": "W24", "Metro": 41.9}, {"Cor": "Militar", "Código": "W24", "Metro": 80.6}, {"Cor": "Militar", "Código": "W24", "Metro": 41.4}, {"Cor": "Militar", "Código": "W24", "Metro": 59.8}, {"Cor": "Militar", "Código": "W24", "Metro": 59.3}, {"Cor": "Militar", "Código": "W24", "Metro": 50.0}, {"Cor": "Militar", "Código": "W24", "Metro": 62.1}, {"Cor": "Militar", "Código": "W24", "Metro": 44.0}, {"Cor": "Militar", "Código": "W24", "Metro": 62.9}, {"Cor": "Militar", "Código": "W24", "Metro": 47.2}, {"Cor": "Amarelo", "Código": "K15", "Metro": 54.6}, {"Cor": "Amarelo", "Código": "K15", "Metro": 72.3}, {"Cor": "Amarelo", "Código": "K15", "Metro": 52.5}, {"Cor": "Amarelo", "Código": "K15", "Metro": 63.0}, {"Cor": "Amarelo", "Código": "K15", "Metro": 64.0}, {"Cor": "Amarelo", "Código": "K15", "Metro": 59.7}, {"Cor": "Amarelo", "Código": "K15", "Metro": 60.1}, {"Cor": "Amarelo", "Código": "K15", "Metro": 71.9}, {"Cor": "Amarelo", "Código": "K15", "Metro": 50.7}, {"Cor": "Amarelo", "Código": "K15", "Metro": 55.6}, {"Cor": "Amarelo", "Código": "K15", "Metro": 58.9}, {"Cor": "Amarelo", "Código": "K15", "Metro": 56.2}, {"Cor": "Amarelo", "Código": "K15", "Metro": 57.3}, {"Cor": "Amarelo", "Código": "K15", "Metro": 43.0}, {"Cor": "Amarelo", "Código": "K15", "Metro": 53.9}, {"Cor": "Amarelo", "Código": "K15", "Metro": 53.3}, {"Cor": "Amarelo", "Código": "K15", "Metro": 63.2}, {"Cor": "Amarelo", "Código": "Amanteig 2260", "Metro": 50.0}, {"Cor": "Amarelo", "Código": "Amanteig 2260", "Metro": 60.0}, {"Cor": "Amarelo", "Código": "Amanteig 2260", "Metro": 0.0}, {"Cor": "Amarelo", "Código": "H70", "Metro": 48.2}, {"Cor": "Amarelo", "Código": "H70", "Metro": 43.2}, {"Cor": "Amarelo", "Código": "H70", "Metro": 57.5}, {"Cor": "Amarelo", "Código": "H70", "Metro": 58.6}, {"Cor": "Amarelo", "Código": "H70", "Metro": 43.7}, {"Cor": "Amarelo", "Código": "H70", "Metro": 51.9}, {"Cor": "Amarelo", "Código": "H70", "Metro": 49.3}, {"Cor": "Amarelo", "Código": "H70", "Metro": 47.1}, {"Cor": "Amarelo", "Código": "H70", "Metro": 54.7}, {"Cor": "Amarelo", "Código": "H70", "Metro": 55.3}, {"Cor": "Amarelo", "Código": "H70", "Metro": 63.6}, {"Cor": "Amarelo", "Código": "H70", "Metro": 50.0}, {"Cor": "Amarelo", "Código": "H70", "Metro": 62.8}, {"Cor": "Amarelo", "Código": "H70", "Metro": 67.3}, {"Cor": "Amarelo", "Código": "H70", "Metro": 56.7}, {"Cor": "Amarelo", "Código": "H70", "Metro": 41.1}, {"Cor": "Amarelo", "Código": "H70", "Metro": 58.5}, {"Cor": "Amarelo", "Código": "H70", "Metro": 62.7}, {"Cor": "Amarelo", "Código": "H70", "Metro": 49.0}, {"Cor": "Amarelo", "Código": "H70", "Metro": 61.7}, {"Cor": "Amarelo", "Código": "H70", "Metro": 51.2}, {"Cor": "Amarelo", "Código": "H70", "Metro": 57.5}, {"Cor": "Amarelo", "Código": "H70", "Metro": 55.5}, {"Cor": "Amarelo", "Código": "(sem código)", "Metro": 0.0}, {"Cor": "Amarelo", "Código": "(sem código)", "Metro": 0.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 49.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 55.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 52.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 60.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 52.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 55.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 52.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 50.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 56.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 60.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 55.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 55.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 55.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 57.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 57.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 54.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 57.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 50.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 54.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 47.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 54.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 54.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 55.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 52.0}, {"Cor": "Rosa", "Código": "Flamingo 2266", "Metro": 50.0}, {"Cor": "Rosa", "Código": "(sem código)", "Metro": 0.0}, {"Cor": "Rosa", "Código": "(sem código)", "Metro": 0.0}, {"Cor": "Rosa", "Código": "GAL", "Metro": 61.3}, {"Cor": "Rosa", "Código": "GAL", "Metro": 53.0}, {"Cor": "Rosa", "Código": "GAL", "Metro": 60.8}, {"Cor": "Rosa", "Código": "GAL", "Metro": 53.8}, {"Cor": "Rosa", "Código": "GAL", "Metro": 46.1}, {"Cor": "Rosa", "Código": "GAL", "Metro": 66.0}, {"Cor": "Rosa", "Código": "GAL", "Metro": 54.0}, {"Cor": "Rosa", "Código": "GAL", "Metro": 59.0}, {"Cor": "Rosa", "Código": "GAL", "Metro": 43.4}, {"Cor": "Rosa", "Código": "GAL", "Metro": 60.7}, {"Cor": "Rosa", "Código": "GAL", "Metro": 64.7}, {"Cor": "Rosa", "Código": "GAL", "Metro": 57.2}, {"Cor": "Rosa", "Código": "GAL", "Metro": 42.9}, {"Cor": "Rosa", "Código": "GAL", "Metro": 43.6}, {"Cor": "Rosa", "Código": "GAL", "Metro": 44.0}, {"Cor": "Rosa", "Código": "GAL", "Metro": 48.9}, {"Cor": "Coral", "Código": "Gelato", "Metro": 51.0}, {"Cor": "Coral", "Código": "Gelato", "Metro": 57.0}, {"Cor": "Coral", "Código": "Gelato", "Metro": 37.0}, {"Cor": "Coral", "Código": "Gelato", "Metro": 56.0}, {"Cor": "Coral", "Código": "Gelato", "Metro": 46.0}, {"Cor": "Coral", "Código": "Gelato", "Metro": 51.0}, {"Cor": "Coral", "Código": "Gelato", "Metro": 36.0}, {"Cor": "Coral", "Código": "Gelato", "Metro": 60.0}, {"Cor": "Coral", "Código": "Gelato", "Metro": 51.0}, {"Cor": "Coral", "Código": "Gelato", "Metro": 46.0}, {"Cor": "Coral", "Código": "Gelato", "Metro": 40.0}, {"Cor": "Rose", "Código": "(sem código)", "Metro": 49.5}, {"Cor": "Rose", "Código": "(sem código)", "Metro": 50.0}, {"Cor": "Rose", "Código": "(sem código)", "Metro": 50.0}, {"Cor": "Rose", "Código": "(sem código)", "Metro": 67.3}, {"Cor": "Rose", "Código": "(sem código)", "Metro": 64.0}, {"Cor": "Rose", "Código": "(sem código)", "Metro": 41.9}, {"Cor": "Rose", "Código": "(sem código)", "Metro": 49.5}, {"Cor": "Rosa", "Código": "Ballerina 2262", "Metro": 45.0}, {"Cor": "Rosa", "Código": "Ballerina 2262", "Metro": 50.0}, {"Cor": "Rosa", "Código": "Ballerina 2262", "Metro": 52.1}, {"Cor": "Rosa", "Código": "Ballerina 2262", "Metro": 52.0}, {"Cor": "Rosa", "Código": "Ballerina 2262", "Metro": 46.0}, {"Cor": "Rosa", "Código": "Ballerina 2262", "Metro": 50.0}, {"Cor": "Rosa", "Código": "Ballerina 2262", "Metro": 50.0}, {"Cor": "Rosa", "Código": "Ballerina 2262", "Metro": 48.0}, {"Cor": "Rosa", "Código": "Tulipa", "Metro": 57.0}, {"Cor": "Rosa", "Código": "Tulipa", "Metro": 50.0}, {"Cor": "Rosa", "Código": "Tulipa", "Metro": 55.0}, {"Cor": "Rosa", "Código": "Tulipa", "Metro": 0.0}, {"Cor": "Vermelho", "Código": "L05", "Metro": 68.7}, {"Cor": "Vermelho", "Código": "L05", "Metro": 41.3}, {"Cor": "Vermelho", "Código": "L05", "Metro": 54.0}, {"Cor": "Vermelho", "Código": "L05", "Metro": 43.7}, {"Cor": "Vermelho", "Código": "L05", "Metro": 43.0}, {"Cor": "Vermelho", "Código": "L05", "Metro": 51.8}, {"Cor": "Vermelho", "Código": "L05", "Metro": 53.6}, {"Cor": "Vermelho", "Código": "L05", "Metro": 47.2}, {"Cor": "Vermelho", "Código": "L05", "Metro": 49.3}, {"Cor": "Vermelho", "Código": "L05", "Metro": 56.7}, {"Cor": "Vermelho", "Código": "L05", "Metro": 57.0}, {"Cor": "Vermelho", "Código": "L05", "Metro": 55.9}, {"Cor": "Vermelho", "Código": "L05", "Metro": 58.6}, {"Cor": "Vermelho", "Código": "L05", "Metro": 51.0}, {"Cor": "Vermelho", "Código": "L05", "Metro": 58.0}, {"Cor": "Vermelho", "Código": "L05", "Metro": 51.3}, {"Cor": "Vermelho", "Código": "L05", "Metro": 59.6}, {"Cor": "Vermelho", "Código": "L05", "Metro": 57.0}, {"Cor": "Vermelho", "Código": "L05", "Metro": 57.7}, {"Cor": "Vermelho", "Código": "L05", "Metro": 53.8}, {"Cor": "Vermelho", "Código": "L05", "Metro": 44.3}, {"Cor": "Vermelho", "Código": "L05", "Metro": 46.9}, {"Cor": "Vermelho", "Código": "L05", "Metro": 46.1}, {"Cor": "Vermelho", "Código": "L05", "Metro": 43.2}, {"Cor": "Vermelho", "Código": "L05", "Metro": 58.7}, {"Cor": "Vermelho", "Código": "L05", "Metro": 54.2}, {"Cor": "Vermelho", "Código": "L05", "Metro": 61.2}, {"Cor": "Vermelho", "Código": "L05", "Metro": 70.3}, {"Cor": "Vermelho", "Código": "L05", "Metro": 68.4}, {"Cor": "Vermelho", "Código": "L05", "Metro": 51.5}, {"Cor": "Vermelho", "Código": "L05", "Metro": 49.2}, {"Cor": "Vermelho", "Código": "L05", "Metro": 56.4}, {"Cor": "Vermelho", "Código": "L05", "Metro": 45.3}, {"Cor": "Vermelho", "Código": "L05", "Metro": 47.0}, {"Cor": "Vermelho", "Código": "L16", "Metro": 41.4}, {"Cor": "Vermelho", "Código": "L16", "Metro": 55.7}, {"Cor": "Vermelho", "Código": "L16", "Metro": 51.0}, {"Cor": "Vermelho", "Código": "L16", "Metro": 53.5}, {"Cor": "Vermelho", "Código": "L16", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "L16", "Metro": 49.4}, {"Cor": "Vermelho", "Código": "L16", "Metro": 41.9}, {"Cor": "Vermelho", "Código": "L16", "Metro": 56.1}, {"Cor": "Vermelho", "Código": "L16", "Metro": 47.4}, {"Cor": "Vermelho", "Código": "L16", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "L16", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "L16", "Metro": 49.2}, {"Cor": "Vermelho", "Código": "L16", "Metro": 51.0}, {"Cor": "Vermelho", "Código": "L16", "Metro": 43.0}, {"Cor": "Vermelho", "Código": "L16", "Metro": 55.7}, {"Cor": "Vermelho", "Código": "L16", "Metro": 39.8}, {"Cor": "Vermelho", "Código": "L16", "Metro": 41.4}, {"Cor": "Vermelho", "Código": "L16", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "L16", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "L16", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "L22", "Metro": 42.9}, {"Cor": "Vermelho", "Código": "L22", "Metro": 45.5}, {"Cor": "Vermelho", "Código": "L22", "Metro": 40.7}, {"Cor": "Vermelho", "Código": "L22", "Metro": 46.6}, {"Cor": "Vermelho", "Código": "L22", "Metro": 63.8}, {"Cor": "Vermelho", "Código": "L22", "Metro": 63.8}, {"Cor": "Vermelho", "Código": "L22", "Metro": 68.2}, {"Cor": "Vermelho", "Código": "L22", "Metro": 51.3}, {"Cor": "Vermelho", "Código": "L22", "Metro": 47.0}, {"Cor": "Vermelho", "Código": "L22", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "L22", "Metro": 47.0}, {"Cor": "Vermelho", "Código": "L22", "Metro": 53.0}, {"Cor": "Vermelho", "Código": "L22", "Metro": 59.0}, {"Cor": "Vermelho", "Código": "L22", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "L22", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "L22", "Metro": 49.0}, {"Cor": "Vermelho", "Código": "L22", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "L22", "Metro": 64.0}, {"Cor": "Vermelho", "Código": "L22", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "L22", "Metro": 60.0}, {"Cor": "Vermelho", "Código": "L22", "Metro": 59.0}, {"Cor": "Vermelho", "Código": "L22", "Metro": 52.0}, {"Cor": "Vermelho", "Código": "Ferrari #00460", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "Ferrari #00460", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "Ferrari #00460", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "Ferrari #00460", "Metro": 59.0}, {"Cor": "Vermelho", "Código": "Ferrari #00460", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "Ferrari #00460", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "Ferrari #00460", "Metro": 47.9}, {"Cor": "Vermelho", "Código": "Ferrari #00460", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "Ferrari #00460", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "Ferrari #00460", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "Ferrari #00460", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "Ferrari #00460", "Metro": 30.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 55.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 58.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 49.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 65.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 45.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 55.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 58.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 49.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 57.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 55.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 53.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 53.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 55.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 65.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 47.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 55.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 71.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 56.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 50.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 60.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 61.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 53.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 53.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 55.0}, {"Cor": "Vermelho", "Código": "Salsa D3146", "Metro": 60.0}, {"Cor": "Marinho", "Código": "Q56", "Metro": 57.5}, {"Cor": "Marinho", "Código": "Q56", "Metro": 53.8}, {"Cor": "Marinho", "Código": "Q56", "Metro": 59.6}, {"Cor": "Marinho", "Código": "Q56", "Metro": 44.8}, {"Cor": "Marinho", "Código": "Q56", "Metro": 61.2}, {"Cor": "Marinho", "Código": "Q56", "Metro": 56.7}, {"Cor": "Marinho", "Código": "Q56", "Metro": 64.7}, {"Cor": "Marinho", "Código": "Q56", "Metro": 66.0}, {"Cor": "Marinho", "Código": "Q56", "Metro": 67.6}, {"Cor": "Marinho", "Código": "Q56", "Metro": 54.0}, {"Cor": "Marinho", "Código": "Q56", "Metro": 53.5}, {"Cor": "Marinho", "Código": "Q57", "Metro": 49.1}, {"Cor": "Marinho", "Código": "Q57", "Metro": 45.6}, {"Cor": "Marinho", "Código": "Q57", "Metro": 42.2}, {"Cor": "Marinho", "Código": "Q57", "Metro": 59.4}, {"Cor": "Marinho", "Código": "Q57", "Metro": 52.7}, {"Cor": "Marinho", "Código": "Q57", "Metro": 52.9}, {"Cor": "Marinho", "Código": "Q57", "Metro": 47.7}, {"Cor": "Marinho", "Código": "Q57", "Metro": 65.3}, {"Cor": "Marinho", "Código": "Q57", "Metro": 51.7}, {"Cor": "Marinho", "Código": "Q57", "Metro": 65.2}, {"Cor": "Marinho", "Código": "Q57", "Metro": 53.5}, {"Cor": "Marinho", "Código": "Q57", "Metro": 57.5}, {"Cor": "Azul Bebê", "Código": "S59", "Metro": 42.7}, {"Cor": "Azul Bebê", "Código": "S59", "Metro": 42.7}, {"Cor": "Azul Bebê", "Código": "S59", "Metro": 46.1}, {"Cor": "Azul Bebê", "Código": "S59", "Metro": 39.7}, {"Cor": "Azul Bebê", "Código": "S59", "Metro": 50.3}, {"Cor": "Azul Bebê", "Código": "S59", "Metro": 47.8}, {"Cor": "Azul Bebê", "Código": "S59", "Metro": 60.0}, {"Cor": "Azul Jeans", "Código": "Az 10", "Metro": 59.0}, {"Cor": "Azul Marinho", "Código": "Az 7000", "Metro": 40.3}, {"Cor": "Azul Bic", "Código": "R51", "Metro": 48.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 55.3}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 50.0}, {"Cor": "Royal", "Código": "R13", "Metro": 0.0}, {"Cor": "Royal", "Código": "212#", "Metro": 58.7}, {"Cor": "Royal", "Código": "212#", "Metro": 63.7}, {"Cor": "Azul", "Código": "Brisa A3160", "Metro": 46.0}, {"Cor": "Azul", "Código": "Brisa A3160", "Metro": 34.0}, {"Cor": "Azul", "Código": "Brisa A3160", "Metro": 41.2}, {"Cor": "Azul", "Código": "Brisa A3160", "Metro": 43.0}, {"Cor": "Azul", "Código": "Brisa A3160", "Metro": 0.0}, {"Cor": "Verde Menta", "Código": "Vam", "Metro": 44.3}, {"Cor": "Verde Menta", "Código": "Vam", "Metro": 41.8}, {"Cor": "Verde Menta", "Código": "Vam", "Metro": 59.0}, {"Cor": "Verde Menta", "Código": "(sem código)", "Metro": 50.0}, {"Cor": "Verde", "Código": "VBM", "Metro": 40.8}, {"Cor": "Lilás", "Código": "P84", "Metro": 45.0}, {"Cor": "Lilás", "Código": "P84", "Metro": 60.0}, {"Cor": "Lilás", "Código": "P84", "Metro": 69.8}, {"Cor": "Lilás", "Código": "P84", "Metro": 45.3}, {"Cor": "Lilás", "Código": "P84", "Metro": 63.1}, {"Cor": "Lilás", "Código": "P84", "Metro": 72.0}, {"Cor": "Lilás", "Código": "P84", "Metro": 59.2}, {"Cor": "Lilás", "Código": "P84", "Metro": 69.0}, {"Cor": "Lilás", "Código": "P84", "Metro": 58.4}, {"Cor": "Lilás", "Código": "P84", "Metro": 42.0}, {"Cor": "Lilás", "Código": "P84", "Metro": 56.8}, {"Cor": "Lilás", "Código": "P84", "Metro": 67.9}, {"Cor": "Lilás", "Código": "P84", "Metro": 47.5}, {"Cor": "Lilás", "Código": "P84", "Metro": 43.5}, {"Cor": "Lilás", "Código": "P84", "Metro": 46.1}, {"Cor": "Lilás", "Código": "P84", "Metro": 79.0}, {"Cor": "Lilás", "Código": "P84", "Metro": 56.5}, {"Cor": "Lilás", "Código": "P84", "Metro": 44.8}, {"Cor": "Lilás", "Código": "P84", "Metro": 54.6}, {"Cor": "Lilás", "Código": "P84", "Metro": 53.6}, {"Cor": "Lilás", "Código": "P84", "Metro": 55.0}, {"Cor": "Lilás", "Código": "P84", "Metro": 64.7}, {"Cor": "Branco", "Código": "A01", "Metro": 48.0}, {"Cor": "Branco", "Código": "A01", "Metro": 52.9}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 47.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 46.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 52.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 68.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.4}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 50.0}, {"Cor": "Branco", "Código": "A01", "Metro": 42.5}, {"Cor": "Branco", "Código": "A01", "Metro": 54.8}, {"Cor": "Branco", "Código": "A01", "Metro": 42.5}, {"Cor": "Branco", "Código": "A01", "Metro": 50.8}, {"Cor": "Branco", "Código": "A01", "Metro": 42.5}, {"Cor": "Pink", "Código": "P38", "Metro": 50.0}, {"Cor": "Pink", "Código": "P38", "Metro": 50.0}, {"Cor": "Pink", "Código": "P38", "Metro": 50.0}, {"Cor": "Pink", "Código": "P38", "Metro": 50.0}, {"Cor": "Pink", "Código": "P38", "Metro": 50.0}, {"Cor": "Pink", "Código": "P38", "Metro": 50.0}, {"Cor": "Pink", "Código": "P38", "Metro": 50.0}, {"Cor": "Pink", "Código": "P38", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 45.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 45.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Pink", "Código": "III", "Metro": 50.0}, {"Cor": "Preto", "Código": "Z01", "Metro": 50.7}, {"Cor": "Preto", "Código": "Z01", "Metro": 47.4}, {"Cor": "Preto", "Código": "Z01", "Metro": 42.7}, {"Cor": "Preto", "Código": "Z01", "Metro": 43.0}, {"Cor": "Preto", "Código": "Z01", "Metro": 40.0}, {"Cor": "Preto", "Código": "Z01", "Metro": 42.1}, {"Cor": "Preto", "Código": "Z01", "Metro": 50.8}, {"Cor": "Preto", "Código": "Z01", "Metro": 57.0}, {"Cor": "Preto", "Código": "Z01", "Metro": 44.8}, {"Cor": "Preto", "Código": "Z01", "Metro": 55.4}, {"Cor": "Preto", "Código": "Z01", "Metro": 45.1}, {"Cor": "Preto", "Código": "Z01", "Metro": 43.1}, {"Cor": "Preto", "Código": "Z01", "Metro": 51.0}, {"Cor": "Preto", "Código": "Z01", "Metro": 55.7}, {"Cor": "Preto", "Código": "Z01", "Metro": 48.8}, {"Cor": "Preto", "Código": "Z01", "Metro": 56.1}, {"Cor": "Preto", "Código": "Z01", "Metro": 50.2}, {"Cor": "Preto", "Código": "Z01", "Metro": 48.2}, {"Cor": "Vinho", "Código": "N16", "Metro": 82.3}, {"Cor": "Vinho", "Código": "N16", "Metro": 62.9}, {"Cor": "Vinho", "Código": "N16", "Metro": 48.6}, {"Cor": "Vinho", "Código": "N16", "Metro": 50.0}, {"Cor": "Vinho", "Código": "N20", "Metro": 82.8}];
+const BASE_ITEMS = BASE_RAW.map((r,i)=>({
+  id:'base-'+i, tipo:'Linho com Elastano',
+  cor:(r.Cor||'').trim(), codigo:r["Código"]||'(sem código)', metros:Number(r.Metro)||0
+}));
+
+let stock = [];
+let activityLog = [];
+let threshold = 20;
+let sortState = {key:'metros', dir:'desc'};
+let filters = {situacao:'Todos', tipo:'Todos'};
+let page = 1;
+const PAGE_SIZE = 10;
+let mvExpanded = false;
+
+const STORAGE_STOCK = 'linda-textil:stock';
+const STORAGE_MANUAL_OLD = 'linda-textil:manual-items';
+const STORAGE_IMPORTS_OLD = 'linda-textil:imports';
+const STORAGE_LOG = 'linda-textil:log';
+
+const fmtInt = n => Math.round(n).toLocaleString('pt-BR');
+const fmtM = n => n.toLocaleString('pt-BR', {minimumFractionDigits:1, maximumFractionDigits:1}) + ' m';
+const escapeAttr = s => String(s).replace(/"/g,'&quot;');
+
+/* ---------------- Storage ---------------- */
+async function loadStock(){
+  try{
+    const s = await window.storage.get(STORAGE_STOCK, true);
+    if(s){ stock = JSON.parse(s.value); return; }
+  }catch(e){ /* no stock saved yet — fall through to migration/seed */ }
+
+  // Migração de uma versão anterior deste painel (dados pessoais do criador, antes de virar compartilhado)
+  let manual = [], imports = [];
+  try{ const m = await window.storage.get(STORAGE_MANUAL_OLD, false); manual = m ? JSON.parse(m.value) : []; }catch(e){}
+  try{ const i = await window.storage.get(STORAGE_IMPORTS_OLD, false); imports = i ? JSON.parse(i.value) : []; }catch(e){}
+  const importItems = imports.flatMap(d => d.items.map((r,idx)=>({
+    id:d.id+'-'+idx, tipo:d.tipo, cor:r.cor, codigo:r.codigo, metros:Number(r.metros)||0,
+    batchId:d.id, batchFilename:d.filename
+  })));
+  const manualClean = manual.map(m=>({id:m.id, tipo:m.tipo, cor:m.cor, codigo:m.codigo, metros:Number(m.metros)||0}));
+  stock = [...BASE_ITEMS, ...manualClean, ...importItems];
+  await saveStock();
+}
+async function saveStock(){ try{ await window.storage.set(STORAGE_STOCK, JSON.stringify(stock), true); }catch(e){ console.error('Falha ao salvar estoque', e); } }
+async function loadLog(){
+  try{ const l = await window.storage.get(STORAGE_LOG, true); activityLog = l ? JSON.parse(l.value) : []; }
+  catch(e){ activityLog = []; }
+}
+async function saveLog(){ try{ await window.storage.set(STORAGE_LOG, JSON.stringify(activityLog), true); }catch(e){} }
+
+function pushLog(type, desc, metros){
+  activityLog.unshift({id:'log-'+Date.now()+'-'+Math.random().toString(36).slice(2,7), type, desc, metros, at:Date.now()});
+  activityLog = activityLog.slice(0, 50);
+  saveLog();
+}
+
+/* ---------------- Data assembly ---------------- */
+function allItems(){ return stock; }
+function distinctTipos(items){
+  const map = new Map();
+  items.forEach(it=>{
+    if(!map.has(it.tipo)) map.set(it.tipo, {tipo:it.tipo, pecas:0, metros:0});
+    const t = map.get(it.tipo); t.pecas += 1; t.metros += it.metros;
+  });
+  return Array.from(map.values()).sort((a,b)=> b.metros - a.metros);
+}
+function aggregateRows(items){
+  const byGroup = new Map();
+  items.forEach(it=>{
+    const cor = it.cor || '(sem cor)';
+    const codigo = it.codigo || '(sem código)';
+    const key = it.tipo+'|||'+cor+'|||'+codigo;
+    if(!byGroup.has(key)) byGroup.set(key, {tipo:it.tipo, cor, codigo, pecas:0, metros:0});
+    const g = byGroup.get(key); g.pecas += 1; g.metros += it.metros;
+  });
+  return Array.from(byGroup.values());
+}
+
+/* ---------------- Top date ---------------- */
+document.getElementById('today-date').textContent = new Date().toLocaleDateString('pt-BR', {day:'2-digit', month:'long', year:'numeric'});
+
+/* ---------------- Sidebar nav ---------------- */
+document.querySelectorAll('.navlink[data-target]').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.navlink[data-target]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.target)?.scrollIntoView({behavior:'smooth', block:'start'});
+  });
+});
+function scrollToWithFocus(targetId, focusId, scrollSubId){
+  document.getElementById(targetId)?.scrollIntoView({behavior:'smooth', block:'start'});
+  if(focusId){ setTimeout(()=> document.getElementById(focusId)?.focus(), 380); }
+  if(scrollSubId){ setTimeout(()=> document.getElementById(scrollSubId)?.scrollIntoView({behavior:'smooth', block:'center'}), 420); }
+}
+document.querySelectorAll('.quick-tile[data-target]').forEach(btn=>{
+  btn.addEventListener('click', ()=> scrollToWithFocus(btn.dataset.target, btn.dataset.focus, btn.dataset.scrollSub));
+});
+
+/* ---------------- KPIs ---------------- */
+function renderKPIs(items, rows){
+  const tipos = distinctTipos(items);
+  const totalMetros = items.reduce((s,i)=>s+i.metros,0);
+  const startOfDay = new Date(); startOfDay.setHours(0,0,0,0);
+  const todayLog = activityLog.filter(l=> l.at >= startOfDay.getTime());
+  const entradas = todayLog.filter(l=>l.type==='entrada').length;
+  const saidas = todayLog.filter(l=>l.type==='saida').length;
+
+  document.getElementById('kpis').innerHTML = `
+    <div class="kpi">
+      <div class="kpi-icon" style="background:var(--blue-soft)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></div>
+      <div><div class="lbl">Total de Materiais</div><div class="num">${tipos.length}</div></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-icon" style="background:var(--green-soft)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2"><rect x="4" y="8" width="16" height="8" rx="2"/><path d="M4 12h16"/></svg></div>
+      <div><div class="lbl">Total de Peças (Rolos)</div><div class="num">${fmtInt(items.length)}</div></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-icon" style="background:var(--purple-soft)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--purple)" stroke-width="2"><path d="M21 3l-6.5 6.5M2 22l6.5-6.5M8 8l8 8M3 21l3-1 1-3-3-3-3 3z"/><path d="M15 3l6 6-3 3-6-6z"/></svg></div>
+      <div><div class="lbl">Total em Metros</div><div class="num">${fmtM(totalMetros)}</div></div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-icon" style="background:var(--orange-soft)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--orange)" stroke-width="2"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></div>
+      <div><div class="lbl">Cadastros Hoje</div><div class="num">${entradas+saidas}</div><div class="delta">${entradas} entradas / ${saidas} saídas</div></div>
+    </div>
+  `;
+}
+
+/* ---------------- Low stock (sidebar + badges) ---------------- */
+function computeSituacao(rows){
+  return rows.map(r=> ({...r, situacao: r.metros < threshold ? 'Baixo' : 'OK'}));
+}
+function renderLowStock(rowsWithSituacao){
+  const low = rowsWithSituacao.filter(r=>r.situacao==='Baixo').sort((a,b)=>a.metros-b.metros);
+  document.getElementById('lowstock-count').textContent = low.length;
+  document.getElementById('bell-count').textContent = low.length;
+  const list = document.getElementById('lowstock-list');
+  if(low.length === 0){ list.innerHTML = '<div class="lowstock-empty">Nenhum item abaixo do limite.</div>'; return; }
+  list.innerHTML = low.slice(0,12).map(r=>`
+    <div class="lowstock-item"><b>${r.tipo} - ${r.cor}</b><span>${fmtM(r.metros)}</span></div>
+  `).join('');
+}
+
+/* ---------------- Chips (tipo filter) ---------------- */
+function renderTipoChips(items){
+  const tipos = distinctTipos(items);
+  const el = document.getElementById('tipo-chips');
+  const make = (label, active) => `<button class="chip-filter ${active?'active':''}" data-tipo="${label.replace(/"/g,'&quot;')}">${label}</button>`;
+  el.innerHTML = make('Todos', filters.tipo==='Todos') + tipos.map(t=> make(t.tipo, filters.tipo===t.tipo)).join('');
+  el.querySelectorAll('.chip-filter').forEach(btn=>{
+    btn.addEventListener('click', ()=>{ filters.tipo = btn.dataset.tipo; page = 1; renderAll(); });
+  });
+}
+
+/* ---------------- Table + pagination ---------------- */
+function sortRows(rows){
+  const {key, dir} = sortState; const mult = dir==='asc'?1:-1;
+  return [...rows].sort((a,b)=>{
+    let av=a[key], bv=b[key];
+    if(typeof av==='string') return av.localeCompare(bv,'pt-BR')*mult;
+    return (av-bv)*mult;
+  });
+}
+function renderTable(allRowsWithSituacao){
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  let rows = allRowsWithSituacao.filter(r=>{
+    if(filters.tipo!=='Todos' && r.tipo!==filters.tipo) return false;
+    if(filters.situacao!=='Todos' && r.situacao!==filters.situacao) return false;
+    if(q && !(r.tipo.toLowerCase().includes(q) || r.cor.toLowerCase().includes(q) || String(r.codigo).toLowerCase().includes(q))) return false;
+    return true;
+  });
+  rows = sortRows(rows);
+
+  const total = rows.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  if(page > totalPages) page = totalPages;
+  const start = (page-1)*PAGE_SIZE;
+  const pageRows = rows.slice(start, start+PAGE_SIZE);
+
+  const tbody = document.getElementById('table-body');
+  const empty = document.getElementById('empty-state');
+  if(total === 0){
+    tbody.innerHTML=''; empty.hidden = false;
+    document.getElementById('pager-note').textContent = '0 registros';
+    document.getElementById('pager').innerHTML = '';
+    return;
+  }
+  empty.hidden = true;
+
+  tbody.innerHTML = pageRows.map(r=>{
+    const color = swatchColor(r.cor);
+    return `<tr>
+      <td>${r.tipo}</td>
+      <td class="cor-cell"><span class="swatch" style="background:${color}"></span>${r.cor}</td>
+      <td class="code">${r.codigo}</td>
+      <td class="num">${fmtInt(r.pecas)}</td>
+      <td class="num">${fmtM(r.metros)}</td>
+      <td><span class="badge ${r.situacao==='OK'?'ok':'low'}">${r.situacao}</span></td>
+      <td>
+        <button class="action-btn" data-saida-tipo="${escapeAttr(r.tipo)}" data-saida-cor="${escapeAttr(r.cor)}" data-saida-codigo="${escapeAttr(r.codigo)}" title="Registrar saída desta linha">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+        </button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  tbody.querySelectorAll('[data-saida-tipo]').forEach(btn=>{
+    btn.addEventListener('click', ()=> prefillSaida(btn.dataset.saidaTipo, btn.dataset.saidaCor, btn.dataset.saidaCodigo));
+  });
+
+  document.getElementById('pager-note').textContent = `Mostrando ${start+1} a ${Math.min(start+PAGE_SIZE,total)} de ${total} registros`;
+  renderPager(totalPages);
+}
+function renderPager(totalPages){
+  const el = document.getElementById('pager');
+  const pages = [];
+  const add = p => pages.push(p);
+  if(totalPages <= 7){ for(let p=1;p<=totalPages;p++) add(p); }
+  else{
+    add(1);
+    if(page > 3) add('…');
+    for(let p=Math.max(2,page-1); p<=Math.min(totalPages-1,page+1); p++) add(p);
+    if(page < totalPages-2) add('…');
+    add(totalPages);
+  }
+  el.innerHTML = `<button class="pg-btn" id="pg-prev" ${page<=1?'disabled':''}>‹</button>` +
+    pages.map(p=> p==='…' ? `<span class="pg-ellipsis">…</span>` : `<button class="pg-btn ${p===page?'active':''}" data-page="${p}">${p}</button>`).join('') +
+    `<button class="pg-btn" id="pg-next" ${page>=totalPages?'disabled':''}>›</button>`;
+  el.querySelectorAll('[data-page]').forEach(b=> b.addEventListener('click', ()=>{ page = Number(b.dataset.page); renderTableFromState(); }));
+  document.getElementById('pg-prev')?.addEventListener('click', ()=>{ if(page>1){ page--; renderTableFromState(); } });
+  document.getElementById('pg-next')?.addEventListener('click', ()=>{ if(page<totalPages){ page++; renderTableFromState(); } });
+}
+function updateArrows(){
+  ['tipo','cor','codigo','pecas','metros'].forEach(k=>{
+    const el = document.getElementById('arrow-'+k);
+    el.textContent = sortState.key===k ? (sortState.dir==='asc'?'▲':'▼') : '';
+  });
+}
+document.querySelectorAll('thead th[data-key]').forEach(th=>{
+  th.addEventListener('click', ()=>{
+    const key = th.dataset.key;
+    if(sortState.key===key){ sortState.dir = sortState.dir==='asc'?'desc':'asc'; }
+    else{ sortState.key=key; sortState.dir=(key==='cor'||key==='codigo'||key==='tipo')?'asc':'desc'; }
+    updateArrows(); page = 1; renderTableFromState();
+  });
+});
+document.getElementById('search').addEventListener('input', ()=>{ page = 1; renderTableFromState(); });
+document.getElementById('search-btn').addEventListener('click', ()=>{ page = 1; renderTableFromState(); });
+document.getElementById('filter-toggle').addEventListener('click', ()=> document.getElementById('filter-panel').classList.toggle('open'));
+document.getElementById('filter-situacao').addEventListener('change', (e)=>{ filters.situacao = e.target.value; page = 1; renderTableFromState(); });
+document.getElementById('threshold-input').addEventListener('input', (e)=>{
+  threshold = Math.max(1, Number(e.target.value) || 20);
+  renderAll();
+});
+
+let lastRowsWithSituacao = [];
+function renderTableFromState(){ renderTable(lastRowsWithSituacao); }
+
+/* ---------------- Movements panel ---------------- */
+function timeAgo(ts){
+  const diff = Math.floor((Date.now()-ts)/1000);
+  if(diff < 60) return 'agora mesmo';
+  if(diff < 3600) return `há ${Math.floor(diff/60)} min`;
+  if(diff < 86400) return `há ${Math.floor(diff/3600)} h`;
+  return new Date(ts).toLocaleDateString('pt-BR');
+}
+function renderMovements(){
+  const list = document.getElementById('mv-list');
+  const shown = mvExpanded ? activityLog.slice(0,50) : activityLog.slice(0,5);
+  document.getElementById('mv-toggle').textContent = mvExpanded ? 'Ver menos' : 'Ver todas';
+  if(shown.length === 0){ list.innerHTML = '<div class="mv-empty">Nenhuma movimentação registrada ainda — adicione uma peça para começar.</div>'; return; }
+  list.innerHTML = shown.map(l=>`
+    <div class="mv-item">
+      <span class="mv-tag ${l.type}">${l.type==='entrada'?'ENTRADA':'SAÍDA'}</span>
+      <div class="mv-body">
+        <div class="mv-desc">${l.desc}</div>
+        <div class="mv-meta">${timeAgo(l.at)}</div>
+      </div>
+      <div class="mv-val ${l.type}">${l.type==='entrada'?'+':'-'} ${fmtM(l.metros)}</div>
+    </div>
+  `).join('');
+}
+document.getElementById('mv-toggle').addEventListener('click', ()=>{ mvExpanded = !mvExpanded; renderMovements(); });
+
+/* ---------------- Donut chart ---------------- */
+function renderDonut(items){
+  const tipos = distinctTipos(items);
+  const total = tipos.reduce((s,t)=>s+t.metros,0) || 1;
+  let slices = tipos;
+  if(tipos.length > 5){
+    const top = tipos.slice(0,4);
+    const outros = tipos.slice(4).reduce((s,t)=>s+t.metros,0);
+    const outrosPecas = tipos.slice(4).reduce((s,t)=>s+t.pecas,0);
+    slices = [...top, {tipo:'Outros', metros:outros, pecas:outrosPecas}];
+  }
+  const R = 60, C = 2*Math.PI*R;
+  let offset = 0;
+  const circles = slices.map((s,i)=>{
+    const frac = s.metros/total;
+    const len = frac*C;
+    const c = `<circle r="${R}" cx="80" cy="80" fill="none" stroke="${DONUT_PALETTE[i%DONUT_PALETTE.length]}" stroke-width="24"
+      stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-offset}" transform="rotate(-90 80 80)"/>`;
+    offset += len;
+    return c;
+  }).join('');
+  const svg = `<svg width="160" height="160" viewBox="0 0 160 160">${circles}<circle r="${R-16}" cx="80" cy="80" fill="var(--card)"/></svg>`;
+  const legend = slices.map((s,i)=>`
+    <div class="legend-row">
+      <span class="legend-dot" style="background:${DONUT_PALETTE[i%DONUT_PALETTE.length]}"></span>
+      <span class="legend-name">${s.tipo}</span>
+      <span class="legend-val">${fmtM(s.metros)} (${((s.metros/total)*100).toFixed(1)}%)</span>
+    </div>`).join('');
+  document.getElementById('donut-wrap').innerHTML = `${svg}<div class="legend">${legend}</div>`;
+}
+
+/* ---------------- Cores grid ---------------- */
+function renderCoresGrid(items){
+  const map = new Map();
+  items.forEach(it=>{
+    const cor = it.cor || '(sem cor)';
+    if(!map.has(cor)) map.set(cor, 0);
+    map.set(cor, map.get(cor)+it.metros);
+  });
+  const list = Array.from(map.entries()).sort((a,b)=>b[1]-a[1]);
+  document.getElementById('cores-grid').innerHTML = list.map(([cor,metros])=>`
+    <div class="cor-chip">
+      <span class="sw" style="background:${swatchColor(cor)}"></span>
+      <span class="cn">${cor}</span>
+      <span class="cm">${fmtM(metros)}</span>
+    </div>`).join('');
+}
+
+/* ---------------- Import chips (a partir do estoque unificado) ---------------- */
+function renderImportChips(){
+  const el = document.getElementById('imports-list');
+  const batches = new Map();
+  stock.forEach(it=>{
+    if(!it.batchId) return;
+    if(!batches.has(it.batchId)) batches.set(it.batchId, {id:it.batchId, tipo:it.tipo, filename:it.batchFilename, pecas:0, metros:0});
+    const b = batches.get(it.batchId); b.pecas += 1; b.metros += it.metros;
+  });
+  const list = Array.from(batches.values());
+  el.innerHTML = list.map(b=>`
+    <span class="chip">${b.tipo} <span class="chip-meta">${b.pecas} peças · ${fmtM(b.metros)} · ${b.filename}</span>
+      <button class="del-btn" data-batch-id="${b.id}" title="Remover conjunto importado">✕</button>
+    </span>`).join('');
+  el.querySelectorAll('[data-batch-id]').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      if(!confirm('Remover todo esse conjunto importado do estoque?')) return;
+      const removed = stock.filter(i=>i.batchId===btn.dataset.batchId);
+      if(removed.length===0) return;
+      const totalMetros = removed.reduce((s,i)=>s+i.metros,0);
+      const info = removed[0];
+      stock = stock.filter(i=>i.batchId!==btn.dataset.batchId);
+      await saveStock();
+      pushLog('saida', `Planilha "${info.batchFilename}" (${info.tipo})`, totalMetros);
+      renderAll();
+    });
+  });
+}
+function updateDatalists(items){
+  const tipos = Array.from(new Set(items.map(i=>i.tipo))).sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const cores = Array.from(new Set(items.map(i=>i.cor))).sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  document.getElementById('tipos-list').innerHTML = tipos.map(t=>`<option value="${t}">`).join('');
+  document.getElementById('cores-list').innerHTML = cores.map(c=>`<option value="${c}">`).join('');
+}
+
+/* ---------------- Registrar Saída (retirada por peça/rolo específico) ---------------- */
+function populateSaidaTipos(){
+  const sel = document.getElementById('s-tipo');
+  const current = sel.value;
+  const tipos = Array.from(new Set(stock.filter(i=>i.metros>0.001).map(i=>i.tipo))).sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  sel.innerHTML = '<option value="">Selecione…</option>' + tipos.map(t=>`<option value="${escapeAttr(t)}">${t}</option>`).join('');
+  if(tipos.includes(current)) sel.value = current;
+}
+function populateSaidaCores(tipo){
+  const sel = document.getElementById('s-cor');
+  if(!tipo){ sel.innerHTML = '<option value="">Selecione…</option>'; return; }
+  const cores = Array.from(new Set(stock.filter(i=>i.tipo===tipo && i.metros>0.001).map(i=>i.cor))).sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  sel.innerHTML = '<option value="">Selecione…</option>' + cores.map(c=>`<option value="${escapeAttr(c)}">${c}</option>`).join('');
+}
+function populateSaidaCodigos(tipo, cor){
+  const sel = document.getElementById('s-codigo');
+  if(!tipo || !cor){ sel.innerHTML = '<option value="">Selecione…</option>'; return; }
+  const codigos = Array.from(new Set(stock.filter(i=>i.tipo===tipo && i.cor===cor && i.metros>0.001).map(i=>i.codigo))).sort((a,b)=>String(a).localeCompare(String(b),'pt-BR'));
+  sel.innerHTML = '<option value="">Selecione…</option>' + codigos.map(c=>`<option value="${escapeAttr(String(c))}">${c}</option>`).join('');
+}
+function populateSaidaRolos(tipo, cor, codigo){
+  const sel = document.getElementById('s-rolo');
+  if(!tipo || !cor || !codigo){ sel.innerHTML = '<option value="">Selecione…</option>'; return; }
+  const rolos = stock.filter(i=> i.tipo===tipo && i.cor===cor && i.codigo===codigo && i.metros>0.001).sort((a,b)=>b.metros-a.metros);
+  sel.innerHTML = '<option value="">Selecione…</option>' + rolos.map(r=>`<option value="${r.id}" data-metros="${r.metros}">${fmtM(r.metros)} restantes</option>`).join('');
+}
+function prefillSaida(tipo, cor, codigo){
+  document.getElementById('view-saida')?.scrollIntoView({behavior:'smooth', block:'start'});
+  populateSaidaTipos();
+  document.getElementById('s-tipo').value = tipo;
+  populateSaidaCores(tipo);
+  document.getElementById('s-cor').value = cor;
+  populateSaidaCodigos(tipo, cor);
+  document.getElementById('s-codigo').value = codigo;
+  populateSaidaRolos(tipo, cor, codigo);
+  setTimeout(()=>{
+    const roloSel = document.getElementById('s-rolo');
+    if(roloSel.options.length > 1){ roloSel.selectedIndex = 1; roloSel.dispatchEvent(new Event('change')); }
+    document.getElementById('s-metros')?.focus();
+  }, 350);
+}
+document.getElementById('s-tipo').addEventListener('change', (e)=>{
+  populateSaidaCores(e.target.value); populateSaidaCodigos('',''); populateSaidaRolos('','','');
+  document.getElementById('s-metros').value = '';
+});
+document.getElementById('s-cor').addEventListener('change', (e)=>{
+  populateSaidaCodigos(document.getElementById('s-tipo').value, e.target.value); populateSaidaRolos('','','');
+  document.getElementById('s-metros').value = '';
+});
+document.getElementById('s-codigo').addEventListener('change', (e)=>{
+  populateSaidaRolos(document.getElementById('s-tipo').value, document.getElementById('s-cor').value, e.target.value);
+  document.getElementById('s-metros').value = '';
+});
+document.getElementById('s-rolo').addEventListener('change', (e)=>{
+  const opt = e.target.selectedOptions[0];
+  const max = opt ? Number(opt.dataset.metros) : 0;
+  const metrosInput = document.getElementById('s-metros');
+  metrosInput.max = max || '';
+  metrosInput.value = max ? max.toFixed(1) : '';
+});
+document.getElementById('saida-form').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const fb = document.getElementById('saida-feedback');
+  const roloId = document.getElementById('s-rolo').value;
+  const metros = parseFloat(document.getElementById('s-metros').value);
+
+  if(!roloId){ fb.style.color='var(--red)'; fb.textContent='Selecione a peça (rolo) de onde a saída vai sair.'; return; }
+  const roll = stock.find(i=>i.id===roloId);
+  if(!roll){ fb.style.color='var(--red)'; fb.textContent='Essa peça não foi encontrada — atualize a página e tente de novo.'; return; }
+  if(!metros || metros<=0){ fb.style.color='var(--red)'; fb.textContent='Informe quantos metros saíram dessa peça.'; return; }
+  if(metros > roll.metros + 0.001){ fb.style.color='var(--red)'; fb.textContent=`Essa peça só tem ${fmtM(roll.metros)} disponíveis.`; return; }
+
+  const desc = `${roll.tipo} - ${roll.cor} (${roll.codigo})`;
+  roll.metros -= metros;
+  let removedWhole = false;
+  if(roll.metros <= 0.05){ stock = stock.filter(i=>i.id!==roloId); removedWhole = true; }
+  await saveStock();
+  pushLog('saida', desc, metros);
+
+  fb.style.color = 'var(--green)';
+  fb.textContent = removedWhole
+    ? `${fmtM(metros)} retirados — peça esgotada e removida do estoque.`
+    : `${fmtM(metros)} retirados. Restam ${fmtM(roll.metros)} nessa peça.`;
+  document.getElementById('saida-form').reset();
+  populateSaidaTipos(); populateSaidaCores(''); populateSaidaCodigos('',''); populateSaidaRolos('','','');
+  renderAll();
+});
+
+/* ---------------- Master render ---------------- */
+function renderAll(){
+  const items = allItems();
+  const rows = aggregateRows(items);
+  const rowsWithSituacao = computeSituacao(rows);
+  lastRowsWithSituacao = rowsWithSituacao;
+
+  renderKPIs(items, rowsWithSituacao);
+  renderLowStock(rowsWithSituacao);
+  renderTipoChips(items);
+  renderTable(rowsWithSituacao);
+  updateArrows();
+  renderMovements();
+  renderDonut(items);
+  renderCoresGrid(items);
+  renderImportChips();
+  updateDatalists(items);
+  populateSaidaTipos();
+}
+
+/* ---------------- Add product form ---------------- */
+document.getElementById('add-form').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const tipo = document.getElementById('f-tipo').value.trim();
+  const cor = document.getElementById('f-cor').value.trim();
+  const codigo = document.getElementById('f-codigo').value.trim() || '(sem código)';
+  const metros = parseFloat(document.getElementById('f-metros').value);
+  const pecas = Math.max(1, parseInt(document.getElementById('f-pecas').value) || 1);
+
+  if(!tipo || !cor || !metros || metros <= 0){
+    document.getElementById('add-feedback').textContent = 'Preencha tipo, cor e metros (maior que zero) para adicionar.';
+    document.getElementById('add-feedback').style.color = 'var(--red)';
+    return;
+  }
+  const now = Date.now();
+  for(let i=0;i<pecas;i++){ stock.push({id:'manual-'+now+'-'+i, tipo, cor, codigo, metros}); }
+  await saveStock();
+  pushLog('entrada', `${tipo} - ${cor} (${codigo})`, metros*pecas);
+  document.getElementById('add-feedback').style.color = 'var(--green)';
+  document.getElementById('add-feedback').textContent = `${pecas} peça${pecas===1?'':'s'} de "${cor}" (${tipo}) adicionada${pecas===1?'':'s'} ao estoque.`;
+  document.getElementById('add-form').reset();
+  document.getElementById('f-pecas').value = 1;
+  filters.tipo = tipo; page = 1;
+  renderAll();
+});
+
+/* ---------------- Import spreadsheet ---------------- */
+const fileInput = document.getElementById('file-input');
+const uploadBtn = document.getElementById('upload-btn');
+const importNameEl = document.getElementById('import-name');
+uploadBtn.addEventListener('click', ()=>{
+  const tipo = document.getElementById('import-tipo').value.trim();
+  if(!tipo){ alert('Informe o tipo de tecido dessa planilha antes de importar (ex: Algodão, Viscose).'); document.getElementById('import-tipo').focus(); return; }
+  fileInput.click();
+});
+fileInput.addEventListener('change', (e)=>{
+  const file = e.target.files[0]; if(!file) return;
+  const tipo = document.getElementById('import-tipo').value.trim();
+  const reader = new FileReader();
+  reader.onload = async (evt)=>{
+    try{
+      const wb = XLSX.read(evt.target.result, {type:'array'});
+      const sheetName = wb.SheetNames.includes('Estoque') ? 'Estoque' : wb.SheetNames[0];
+      const sheet = wb.Sheets[sheetName];
+      const json = XLSX.utils.sheet_to_json(sheet, {defval:null});
+      const cleaned = json.map(r=>({
+        cor:(r.Cor ?? r.cor ?? '').toString().trim(),
+        codigo:(r["Código"] ?? r.Codigo ?? r.codigo ?? '(sem código)') || '(sem código)',
+        metros:Number(r.Metro ?? r.metro ?? r.Metros ?? 0) || 0
+      })).filter(r=>r.cor);
+      if(cleaned.length===0){ alert('Não encontrei colunas "Cor", "Código" e "Metro" nessa planilha. Verifique o formato.'); return; }
+      const batchId = 'import-'+Date.now();
+      cleaned.forEach((r,idx)=> stock.push({id:batchId+'-'+idx, tipo, cor:r.cor, codigo:r.codigo, metros:r.metros, batchId, batchFilename:file.name}));
+      await saveStock();
+      pushLog('entrada', `Planilha "${file.name}" (${tipo})`, cleaned.reduce((s,i)=>s+i.metros,0));
+      importNameEl.textContent = 'Última importação: ' + file.name + ' (' + tipo + ')';
+      document.getElementById('import-tipo').value = '';
+      filters.tipo = tipo; page = 1;
+      renderAll();
+    }catch(err){ alert('Não consegui ler esse arquivo. Confira se é um .xlsx válido.'); }
+    fileInput.value = '';
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+/* ---------------- Init ---------------- */
+(async function init(){
+  await loadStock();
+  await loadLog();
+  renderAll();
+})();
+</script>
+</body>
+</html>
